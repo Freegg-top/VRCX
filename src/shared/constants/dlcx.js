@@ -8,6 +8,7 @@ const DLCX_CONFIG_KEYS = Object.freeze({
     licenseKey: 'VRCX_oversee_licenseKey',
     apiBase: 'VRCX_oversee_apiBase',
     watchlist: 'VRCX_oversee_watchlist',
+    cloudLookupTargets: 'VRCX_oversee_cloudLookupTargets',
     enableTrace: 'VRCX_oversee_enableTrace',
     enableWatchPush: 'VRCX_oversee_enableWatchPush',
     enableBlockAlerts: 'VRCX_oversee_enableBlockAlerts',

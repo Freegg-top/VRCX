@@ -24,7 +24,7 @@ function normalizeWatchId(id) {
  * @param {string} raw
  * @returns {string[]}
  */
-function parseWatchlist(raw) {
+function parseUserIds(raw) {
     let parsed = null;
     try {
         parsed = JSON.parse(raw);
@@ -54,6 +54,7 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
     const licenseKey = ref('');
     const apiBase = ref(DLCX_API_BASE);
     const watchlist = ref([]);
+    const cloudLookupTargets = ref([]);
     // 功能开关 D1~D6
     const enableTrace = ref(true);
     const enableWatchPush = ref(true);
@@ -70,6 +71,7 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
             licenseKeyConfig,
             apiBaseConfig,
             watchlistConfig,
+            cloudLookupTargetsConfig,
             enableTraceConfig,
             enableWatchPushConfig,
             enableBlockAlertsConfig,
@@ -79,6 +81,7 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
             configRepository.getString(DLCX_CONFIG_KEYS.licenseKey, ''),
             configRepository.getString(DLCX_CONFIG_KEYS.apiBase, DLCX_API_BASE),
             configRepository.getString(DLCX_CONFIG_KEYS.watchlist, '[]'),
+            configRepository.getString(DLCX_CONFIG_KEYS.cloudLookupTargets, '[]'),
             configRepository.getBool(DLCX_CONFIG_KEYS.enableTrace, true),
             configRepository.getBool(DLCX_CONFIG_KEYS.enableWatchPush, true),
             configRepository.getBool(DLCX_CONFIG_KEYS.enableBlockAlerts, true),
@@ -88,7 +91,8 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
 
         licenseKey.value = licenseKeyConfig || '';
         apiBase.value = String(apiBaseConfig || '').trim() || DLCX_API_BASE;
-        watchlist.value = parseWatchlist(watchlistConfig);
+        watchlist.value = parseUserIds(watchlistConfig);
+        cloudLookupTargets.value = parseUserIds(cloudLookupTargetsConfig);
         enableTrace.value = enableTraceConfig;
         enableWatchPush.value = enableWatchPushConfig;
         enableBlockAlerts.value = enableBlockAlertsConfig;
@@ -199,10 +203,49 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
         return true;
     }
 
+    /**
+     * Cloud Lookup targets are independent from the watched-user list.
+     *
+     * @param {string} id
+     * @returns {boolean} whether a new normalized target was persisted
+     */
+    function addCloudLookupTarget(id) {
+        const userId = normalizeWatchId(id);
+        if (!userId || cloudLookupTargets.value.includes(userId)) {
+            return false;
+        }
+        cloudLookupTargets.value = [...cloudLookupTargets.value, userId];
+        configRepository.setString(
+            DLCX_CONFIG_KEYS.cloudLookupTargets,
+            JSON.stringify(cloudLookupTargets.value)
+        );
+        return true;
+    }
+
+    /**
+     * @param {string} id
+     * @returns {boolean} whether a target was removed
+     */
+    function removeCloudLookupTarget(id) {
+        const userId = String(id ?? '')
+            .trim()
+            .toLowerCase();
+        if (!cloudLookupTargets.value.includes(userId)) {
+            return false;
+        }
+        cloudLookupTargets.value = cloudLookupTargets.value.filter((targetId) => targetId !== userId);
+        configRepository.setString(
+            DLCX_CONFIG_KEYS.cloudLookupTargets,
+            JSON.stringify(cloudLookupTargets.value)
+        );
+        return true;
+    }
+
     return {
         licenseKey,
         apiBase,
         watchlist,
+        cloudLookupTargets,
         enableTrace,
         enableWatchPush,
         enableBlockAlerts,
@@ -221,6 +264,8 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
         setIngestEnabled,
         setDiscoveryEnabled,
         addWatch,
-        removeWatch
+        removeWatch,
+        addCloudLookupTarget,
+        removeCloudLookupTarget
     };
 });

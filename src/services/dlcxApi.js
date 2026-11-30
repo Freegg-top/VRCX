@@ -23,6 +23,7 @@ class DLCXApiError extends Error {
     this.name = 'DLCXApiError';
     this.status = status;
     this.kind = kind;
+    this.data = null;
   }
 }
 
@@ -107,11 +108,17 @@ async function request(path, query = {}, options = {}) {
     throw new DLCXApiError(404, 'notFound', `DLCX target not found: ${path}`);
   }
   if (response.status !== 200) {
-    throw new DLCXApiError(
+    const error = new DLCXApiError(
       response.status,
       'server',
       `DLCX server returned status ${response.status}`
     );
+    try {
+      error.data = JSON.parse(String(response.data));
+    } catch {
+      error.data = null;
+    }
+    throw error;
   }
   dlcxSettingsStore.setLicenseStatus('ok');
   try {
@@ -162,6 +169,15 @@ export async function getUserHistory(userId, limit = 200, offsetOrCursor = 0) {
       }
     : { limit, offset: Number(offsetOrCursor) || 0 };
   return request(`/v1/user/${encodeURIComponent(userId)}/history`, query);
+}
+
+/**
+ * Read the current license quotas before an explicit cloud history backfill.
+ *
+ * @returns {Promise<{ search_remaining: number } & Record<string, any>>}
+ */
+export async function getLicenseInfo() {
+  return request('/v1/license');
 }
 
 /**

@@ -64,6 +64,31 @@ describe('dlcx settings store', () => {
         expect(store.watchlist).toEqual([]);
     });
 
+    test('cloud lookup targets initialize, normalize, dedupe and persist independently', async () => {
+        configMock.getString.mockImplementation((key, defaultValue) => {
+            if (key === 'VRCX_oversee_cloudLookupTargets') {
+                return Promise.resolve('[" usr_DeadBeef ","usr_deadbeef","invalid", "usr_Other"]');
+            }
+            return Promise.resolve(defaultValue ?? '');
+        });
+        const store = useDLCXSettingsStore();
+        await flushPromises();
+
+        expect(store.cloudLookupTargets).toEqual(['usr_deadbeef', 'usr_other']);
+        expect(store.watchlist).toEqual([]);
+        expect(store.addCloudLookupTarget(' usr_NewUser ')).toBe(true);
+        expect(store.addCloudLookupTarget('usr_newuser')).toBe(false);
+        expect(store.addCloudLookupTarget('not_a_user')).toBe(false);
+        expect(configMock.setString).toHaveBeenLastCalledWith(
+            'VRCX_oversee_cloudLookupTargets',
+            JSON.stringify(['usr_deadbeef', 'usr_other', 'usr_newuser'])
+        );
+        expect(store.removeCloudLookupTarget(' USR_DeadBeef ')).toBe(true);
+        expect(store.removeCloudLookupTarget('usr_deadbeef')).toBe(false);
+        expect(store.cloudLookupTargets).toEqual(['usr_other', 'usr_newuser']);
+        expect(store.watchlist).toEqual([]);
+    });
+
     test('feature toggle setters persist new values', async () => {
         const store = useDLCXSettingsStore();
         await flushPromises();

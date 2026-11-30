@@ -17,12 +17,29 @@ vi.mock('../../stores/settings/dlcx', () => ({
   })
 }));
 
-import { createSearch, DLCXApiError, getSearchStatus, getUserHistory } from '../dlcxApi';
+import {
+  createSearch,
+  DLCXApiError,
+  getLicenseInfo,
+  getSearchStatus,
+  getUserHistory
+} from '../dlcxApi';
 
 describe('dlcxApi search requests', () => {
   beforeEach(() => {
     mocks.execute.mockReset().mockResolvedValue({ status: 200, data: '{}' });
     mocks.setLicenseStatus.mockReset();
+  });
+
+  test('reads license search quota with GET before an explicit backfill', async () => {
+    mocks.execute.mockResolvedValueOnce({ status: 200, data: '{"search_remaining":3}' });
+
+    await expect(getLicenseInfo()).resolves.toEqual({ search_remaining: 3 });
+    expect(mocks.execute).toHaveBeenCalledWith({
+      url: 'https://dlcx.example.com/v1/license',
+      method: 'GET',
+      headers: { Authorization: 'Bearer license-key' }
+    });
   });
 
   test('creates a lightweight search with POST and the existing bearer authentication', async () => {
