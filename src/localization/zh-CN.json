@@ -360,7 +360,17 @@
         "history_loading_more": "正在加载更多...",
         "history_loaded": "已加载 {count} 条",
         "history_title": "云端活动记录",
+        "collapse_history": "折叠活动记录",
+        "expand_history": "展开活动记录",
         "history_empty": "暂无该玩家的云端活动记录。",
+        "observed_period": "观测时间段",
+        "observed_period_range": "{start} – {end}",
+        "segment_observations": "{count} 次观测",
+        "open_profile": "打开 {name} 的资料",
+        "previous_names_title": "观测到的曾用名",
+        "previous_names_description": "以下区间为观测到该昵称的大致时间，并非精确的改名时间。",
+        "previous_name_period": "大致观测区间：{start} – {end}",
+        "previous_name_observations": "观测到 {count} 次",
         "unknown_location": "未知位置",
         "instance": "实例",
         "access_region": "接入区域",
@@ -656,7 +666,7 @@
       "friend_number_label_official": "官方序号",
       "friend_number_label_remapped": "重编序号",
       "friend_number_mode_official": "官方好友序号",
-      "friend_number_mode_remapped": "按加好友时间从旧到新重编的序号"
+      "friend_number_mode_remapped": "保持官方顺序，仅把显示编号连续重编为1起"
     },
     "charts": {
       "instance_activity": {

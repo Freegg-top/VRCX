@@ -145,146 +145,266 @@
 
     <template v-if="showResults">
       <section
-        class="flex min-w-0 items-center gap-3 rounded-lg border p-4"
+        class="flex min-w-0 items-start gap-3 rounded-lg border p-4"
         data-testid="cloud-lookup-profile">
-        <Avatar class="size-14 flex-none">
-          <AvatarImage v-if="profileAvatar" :src="profileAvatar" loading="lazy" />
-          <AvatarFallback><User class="text-muted-foreground size-6" /></AvatarFallback>
-        </Avatar>
+        <button
+          type="button"
+          class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :aria-label="t('view.feed.cloud_lookup.open_profile', { name: profileName })"
+          data-testid="cloud-lookup-profile-avatar"
+          @click="openProfile">
+          <Avatar class="size-14">
+            <AvatarImage v-if="profileAvatar" :src="profileAvatar" loading="lazy" />
+            <AvatarFallback><User class="text-muted-foreground size-6" /></AvatarFallback>
+          </Avatar>
+        </button>
         <div class="min-w-0 flex-1">
-          <h2 class="truncate text-base font-semibold" data-testid="cloud-lookup-profile-name">
-            {{ profileName }}
+          <h2 class="text-base font-semibold">
+            <button
+              type="button"
+              class="block max-w-full truncate text-left align-top hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              :aria-label="t('view.feed.cloud_lookup.open_profile', { name: profileName })"
+              data-testid="cloud-lookup-profile-name"
+              @click="openProfile">
+              {{ profileName }}
+            </button>
           </h2>
-          <p class="truncate font-mono text-xs text-muted-foreground">{{ activeUserId }}</p>
+          <p class="break-all font-mono text-xs text-muted-foreground">{{ activeUserId }}</p>
           <p v-if="profile?.bio" class="text-muted-foreground mt-2 line-clamp-3 text-sm">
             {{ profile.bio }}
           </p>
         </div>
       </section>
 
-      <section v-if="showHistory" class="flex min-w-0 flex-col gap-3 rounded-lg border p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="flex items-center gap-2 text-sm font-semibold">
-            <History class="size-4" />
-            {{ t('view.feed.cloud_lookup.history_title') }}
+      <section
+        v-if="previousNames.length > 0"
+        class="flex min-w-0 flex-col gap-3 rounded-lg border p-4"
+        aria-labelledby="cloud-lookup-previous-names-title"
+        data-testid="cloud-lookup-previous-names">
+        <div>
+          <h2 id="cloud-lookup-previous-names-title" class="text-sm font-semibold">
+            {{ t('view.feed.cloud_lookup.previous_names_title') }}
           </h2>
-          <span
-            v-if="historyInitialized"
-            class="text-muted-foreground font-mono text-xs"
-            data-testid="cloud-lookup-history-count">
-            {{ t('view.feed.cloud_lookup.history_loaded', { count: historyEntries.length }) }}
-          </span>
+          <p class="text-muted-foreground mt-1 text-xs">
+            {{ t('view.feed.cloud_lookup.previous_names_description') }}
+          </p>
         </div>
-        <p v-if="historyArchive === 'offline'" class="text-muted-foreground text-xs" role="status">
-          {{ t('view.feed.cloud_lookup.archive_offline') }}
-        </p>
-        <p
-          v-if="historyLoading && historyEntries.length === 0"
-          class="text-muted-foreground flex items-center gap-2 text-sm"
-          role="status"
-          data-testid="cloud-lookup-history-loading">
-          <LoaderCircle class="size-4 animate-spin" />
-          {{ t('view.feed.cloud_lookup.history_loading') }}
-        </p>
-        <p
-          v-else-if="historyEntries.length === 0"
-          class="text-muted-foreground text-sm"
-          data-testid="cloud-lookup-history-empty">
-          {{ t('view.feed.cloud_lookup.history_empty') }}
-        </p>
-        <ol v-else class="flex min-w-0 flex-col gap-2">
+        <ul class="flex min-w-0 flex-col gap-2">
           <li
-            v-for="(entry, index) in historyEntries"
-            :key="entry.id ?? `${index}-${entry.at || entry.detected_at || ''}`"
-            class="relative flex min-w-0 flex-col gap-2 rounded-md border p-3"
-            data-testid="cloud-lookup-history-entry">
-            <Location
-              v-if="entryLocation(entry)"
-              :location="entryLocation(entry)"
-              :hint="entry.world_name || entry.worldName || entry.world?.name"
-              :link="Boolean(entry.location)"
-              class="min-w-0 text-xs" />
-            <span v-else class="text-muted-foreground text-xs">
-              {{ t('view.feed.cloud_lookup.unknown_location') }}
+            v-for="(name, index) in previousNames"
+            :key="`${name.display_name}-${index}`"
+            class="flex min-w-0 flex-col gap-1 rounded-md bg-muted/40 p-3 text-xs"
+            data-testid="cloud-lookup-previous-name">
+            <span class="break-words text-sm font-medium">{{ name.display_name }}</span>
+            <span
+              class="text-muted-foreground break-words font-mono tabular-nums"
+              data-testid="cloud-lookup-previous-name-period">
+              {{ formatPreviousNamePeriod(name) }}
             </span>
-            <dl class="grid min-w-0 grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">{{ t('view.feed.cloud_lookup.instance') }}</dt>
-                <dd class="break-all font-mono" data-testid="cloud-lookup-history-instance">
-                  {{ entry.instance_id || entry.location || '—' }}
-                </dd>
-              </div>
-              <div v-if="accessRegion(entry)" class="min-w-0">
-                <dt class="text-muted-foreground">
-                  {{ t('view.feed.cloud_lookup.access_region') }}
-                </dt>
-                <dd class="break-all font-mono" data-testid="cloud-lookup-history-region">
-                  {{ accessRegion(entry) }}
-                </dd>
-              </div>
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">{{ t('view.feed.cloud_lookup.recorded') }}</dt>
-                <dd>
-                  <time
-                    class="font-mono tabular-nums"
-                    :datetime="recordedAt(entry)"
-                    data-testid="cloud-lookup-history-recorded">
-                    {{ formatTime(recordedAt(entry)) || '—' }}
-                  </time>
-                </dd>
-              </div>
-              <div v-if="entry.raw?.platform" class="min-w-0">
-                <dt class="text-muted-foreground">{{ t('view.feed.cloud_lookup.platform') }}</dt>
-                <dd class="break-all font-mono" data-testid="cloud-lookup-history-platform">
-                  {{ entry.raw.platform }}
-                </dd>
-              </div>
-              <div v-if="entry.raw?.client" class="min-w-0">
-                <dt class="text-muted-foreground">{{ t('view.feed.cloud_lookup.client') }}</dt>
-                <dd class="break-all font-mono" data-testid="cloud-lookup-history-client">
-                  {{ entry.raw.client }}
-                </dd>
-              </div>
-            </dl>
-            <details class="min-w-0 text-xs" data-testid="cloud-lookup-history-details">
-              <summary class="text-muted-foreground cursor-pointer">
-                {{ t('view.feed.cloud_lookup.details') }}
-              </summary>
-              <pre
-                class="bg-muted mt-2 max-h-64 overflow-auto rounded-md p-2 whitespace-pre-wrap break-all"
-                >{{ formatDetails(entry) }}</pre>
-            </details>
+            <span class="text-muted-foreground">
+              {{
+                t('view.feed.cloud_lookup.previous_name_observations', {
+                  count: name.observations || 0
+                })
+              }}
+            </span>
           </li>
-        </ol>
+        </ul>
+      </section>
+
+      <section
+        v-if="showHistory"
+        class="flex min-w-0 flex-col rounded-lg border p-4"
+        aria-labelledby="cloud-lookup-history-title">
+        <h2 id="cloud-lookup-history-title" class="min-w-0 text-sm font-semibold">
+          <button
+            type="button"
+            class="flex min-h-6 w-full min-w-0 items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-controls="cloud-lookup-history-content"
+            :aria-expanded="historyExpanded"
+            :aria-label="
+              t(
+                historyExpanded
+                  ? 'view.feed.cloud_lookup.collapse_history'
+                  : 'view.feed.cloud_lookup.expand_history'
+              )
+            "
+            data-testid="cloud-lookup-history-toggle"
+            @click="historyExpanded = !historyExpanded">
+            <span class="flex min-w-0 flex-1 items-center gap-2">
+              <History class="size-4 shrink-0" aria-hidden="true" />
+              <span class="truncate">
+                {{ t('view.feed.cloud_lookup.history_title') }}
+              </span>
+            </span>
+            <span class="flex shrink-0 items-center gap-2">
+              <span
+                v-if="historyInitialized"
+                class="text-muted-foreground max-w-32 truncate whitespace-nowrap font-mono text-xs"
+                data-testid="cloud-lookup-history-count">
+                {{ t('view.feed.cloud_lookup.history_loaded', { count: historyEntries.length }) }}
+              </span>
+              <ChevronDown
+                class="text-muted-foreground size-4 transition-transform duration-200"
+                :class="{ 'rotate-180': historyExpanded }"
+                aria-hidden="true" />
+            </span>
+          </button>
+        </h2>
 
         <div
-          v-if="historyErrorKind"
-          class="flex flex-col items-start gap-2 rounded-md border border-destructive/40 p-3"
-          role="alert"
-          data-testid="cloud-lookup-history-error">
-          <p class="text-sm">{{ historyErrorMessage }}</p>
+          v-show="historyExpanded"
+          id="cloud-lookup-history-content"
+          class="mt-3 flex min-w-0 flex-col gap-3">
+          <p
+            v-if="historyArchive === 'offline'"
+            class="text-muted-foreground text-xs"
+            role="status">
+            {{ t('view.feed.cloud_lookup.archive_offline') }}
+          </p>
+          <p
+            v-if="historyLoading && historyEntries.length === 0"
+            class="text-muted-foreground flex items-center gap-2 text-sm"
+            role="status"
+            data-testid="cloud-lookup-history-loading">
+            <LoaderCircle class="size-4 animate-spin" />
+            {{ t('view.feed.cloud_lookup.history_loading') }}
+          </p>
+          <p
+            v-else-if="historyEntries.length === 0"
+            class="text-muted-foreground text-sm"
+            data-testid="cloud-lookup-history-empty">
+            {{ t('view.feed.cloud_lookup.history_empty') }}
+          </p>
+          <ol v-else class="flex min-w-0 flex-col gap-2">
+            <li
+              v-for="segment in historySegments"
+              :key="segment.key"
+              class="relative flex min-w-0 flex-col gap-3 rounded-md border p-3"
+              data-testid="cloud-lookup-history-entry">
+              <Location
+                v-if="entryLocation(segment)"
+                :location="entryLocation(segment)"
+                :hint="segment.worldName"
+                :link="Boolean(segment.location)"
+                class="min-w-0 text-xs" />
+              <span v-else class="text-muted-foreground text-xs">
+                {{ t('view.feed.cloud_lookup.unknown_location') }}
+              </span>
+              <div class="min-w-0 text-xs">
+                <p class="text-muted-foreground">
+                  {{ t('view.feed.cloud_lookup.observed_period') }}
+                </p>
+                <p
+                  class="break-words font-mono tabular-nums"
+                  data-testid="cloud-lookup-history-period">
+                  {{ formatSegmentPeriod(segment) }}
+                </p>
+              </div>
+              <details class="min-w-0 text-xs" data-testid="cloud-lookup-segment-details">
+                <summary class="cursor-pointer break-words">
+                  {{
+                    t('view.feed.cloud_lookup.segment_observations', {
+                      count: segment.observations.length
+                    })
+                  }}
+                </summary>
+                <ol class="mt-2 flex min-w-0 flex-col gap-2">
+                  <li
+                    v-for="(entry, observationIndex) in segment.observations"
+                    :key="`${segment.key}-${observationIndex}`"
+                    class="flex min-w-0 flex-col gap-2 rounded-md bg-muted/30 p-2"
+                    data-testid="cloud-lookup-history-observation">
+                    <dl class="grid min-w-0 grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                      <div class="min-w-0">
+                        <dt class="text-muted-foreground">
+                          {{ t('view.feed.cloud_lookup.instance') }}
+                        </dt>
+                        <dd class="break-all font-mono" data-testid="cloud-lookup-history-instance">
+                          {{ entry.instance_id || entry.location || '—' }}
+                        </dd>
+                      </div>
+                      <div v-if="accessRegion(entry)" class="min-w-0">
+                        <dt class="text-muted-foreground">
+                          {{ t('view.feed.cloud_lookup.access_region') }}
+                        </dt>
+                        <dd class="break-all font-mono" data-testid="cloud-lookup-history-region">
+                          {{ accessRegion(entry) }}
+                        </dd>
+                      </div>
+                      <div class="min-w-0">
+                        <dt class="text-muted-foreground">
+                          {{ t('view.feed.cloud_lookup.recorded') }}
+                        </dt>
+                        <dd>
+                          <time
+                            class="font-mono tabular-nums"
+                            :datetime="recordedAt(entry)"
+                            data-testid="cloud-lookup-history-recorded">
+                            {{ formatTime(recordedAt(entry)) || '—' }}
+                          </time>
+                        </dd>
+                      </div>
+                      <div v-if="entry.raw?.platform" class="min-w-0">
+                        <dt class="text-muted-foreground">
+                          {{ t('view.feed.cloud_lookup.platform') }}
+                        </dt>
+                        <dd class="break-all font-mono" data-testid="cloud-lookup-history-platform">
+                          {{ entry.raw.platform }}
+                        </dd>
+                      </div>
+                      <div v-if="entry.raw?.client" class="min-w-0">
+                        <dt class="text-muted-foreground">
+                          {{ t('view.feed.cloud_lookup.client') }}
+                        </dt>
+                        <dd class="break-all font-mono" data-testid="cloud-lookup-history-client">
+                          {{ entry.raw.client }}
+                        </dd>
+                      </div>
+                    </dl>
+                    <details class="min-w-0 text-xs" data-testid="cloud-lookup-history-details">
+                      <summary class="text-muted-foreground cursor-pointer">
+                        {{ t('view.feed.cloud_lookup.details') }}
+                      </summary>
+                      <pre
+                        class="bg-muted mt-2 max-h-64 max-w-full overflow-auto rounded-md p-2 whitespace-pre-wrap break-all"
+                        >{{ formatDetails(entry) }}</pre>
+                    </details>
+                  </li>
+                </ol>
+              </details>
+            </li>
+          </ol>
+
+          <div
+            v-if="historyErrorKind"
+            class="flex flex-col items-start gap-2 rounded-md border border-destructive/40 p-3"
+            role="alert"
+            data-testid="cloud-lookup-history-error">
+            <p class="text-sm">{{ historyErrorMessage }}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="historyLoading || loadingMore"
+              @click="retryHistory">
+              {{ t('view.feed.cloud_lookup.retry') }}
+            </Button>
+          </div>
           <Button
+            v-if="showLoadMore"
             variant="outline"
-            size="sm"
-            :disabled="historyLoading || loadingMore"
-            @click="retryHistory">
-            {{ t('view.feed.cloud_lookup.retry') }}
+            class="self-center"
+            :disabled="loadingMore || historyLoading"
+            data-testid="cloud-lookup-load-more"
+            @click="loadMoreHistory">
+            <LoaderCircle v-if="loadingMore" class="size-4 animate-spin" />
+            {{
+              loadingMore
+                ? t('view.feed.cloud_lookup.history_loading_more')
+                : t('view.feed.cloud_lookup.load_more')
+            }}
           </Button>
         </div>
-        <Button
-          v-if="showLoadMore"
-          variant="outline"
-          class="self-center"
-          :disabled="loadingMore || historyLoading"
-          data-testid="cloud-lookup-load-more"
-          @click="loadMoreHistory">
-          <LoaderCircle v-if="loadingMore" class="size-4 animate-spin" />
-          {{
-            loadingMore
-              ? t('view.feed.cloud_lookup.history_loading_more')
-              : t('view.feed.cloud_lookup.load_more')
-          }}
-        </Button>
       </section>
     </template>
   </div>
@@ -297,13 +417,25 @@
   import { useI18n } from 'vue-i18n';
 
   import dayjs from 'dayjs';
-  import { Cloud, Eye, History, KeyRound, LoaderCircle, Search, User, X } from 'lucide-vue-next';
+  import {
+    ChevronDown,
+    Cloud,
+    Eye,
+    History,
+    KeyRound,
+    LoaderCircle,
+    Search,
+    User,
+    X
+  } from 'lucide-vue-next';
 
   import Location from '../../components/Location.vue';
+  import { showUserDialog } from '../../coordinators/userCoordinator';
   import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
   import { Button } from '../../components/ui/button';
   import { Label } from '../../components/ui/label';
   import { createSearch, getSearchStatus, getUserHistory } from '../../services/dlcxApi';
+  import { normalizeDlcxHistory } from '../../services/dlcxHistory';
   import { isDLCXLicenseAvailable } from '../../services/dlcxUserCardData';
   import { useDLCXSettingsStore } from '../../stores';
   import PlayerInput from '../Settings/components/PlayerInput.vue';
@@ -327,16 +459,20 @@
   const searchId = ref('');
   const searchErrorKind = ref('');
   const historyEntries = ref([]);
+  const previousNameEntries = ref([]);
   const historyUser = ref(null);
   const historyArchive = ref('');
   const historyHasMore = ref(false);
   const historyNextCursor = ref(null);
+  const historyPageCount = ref(0);
   const historyInitialized = ref(false);
   const historyLoading = ref(false);
   const loadingMore = ref(false);
   const historyErrorKind = ref('');
+  const historyFailedOperation = ref('');
+  const historyExpanded = ref(true);
   const hasSearchResult = ref(false);
-  const searchStartedFromEmpty = ref(false);
+  let canonicalRefreshPending = false;
   let requestVersion = 0;
   let pollTimer = null;
   let pageActive = true;
@@ -365,6 +501,7 @@
   const showLoadMore = computed(
     () => historyInitialized.value && historyHasMore.value && !historyErrorKind.value
   );
+  const historySegments = computed(() => normalizeDlcxHistory(historyEntries.value));
   const searchProgressTitle = computed(() =>
     historyEntries.value.length > 0
       ? 'view.feed.cloud_lookup.background_completion'
@@ -378,6 +515,21 @@
       profile.value?.username ||
       activeUserId.value
   );
+  const previousNames = computed(() => {
+    const currentName = String(profileName.value || '').trim().toLowerCase();
+    const seen = new Set(currentName ? [currentName] : []);
+    const names = [];
+    for (const entry of previousNameEntries.value) {
+      const displayName = String(entry?.display_name || '').trim();
+      const key = displayName.toLowerCase();
+      if (!displayName || seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      names.push({ ...entry, display_name: displayName });
+    }
+    return names;
+  });
   const profileAvatar = computed(
     () => profile.value?.avatar_url || profile.value?.avatar || profile.value?.iconUrl || ''
   );
@@ -410,20 +562,25 @@
     searchId.value = '';
     searchErrorKind.value = '';
     historyEntries.value = [];
+    previousNameEntries.value = [];
     historyUser.value = null;
     historyArchive.value = '';
     historyHasMore.value = false;
     historyNextCursor.value = null;
+    historyPageCount.value = 0;
     historyInitialized.value = false;
     historyLoading.value = false;
     loadingMore.value = false;
     historyErrorKind.value = '';
+    historyFailedOperation.value = '';
+    historyExpanded.value = true;
     hasSearchResult.value = false;
-    searchStartedFromEmpty.value = false;
+    canonicalRefreshPending = false;
   }
 
   function invalidateQuery() {
     requestVersion++;
+    canonicalRefreshPending = false;
     clearPollTimer();
   }
 
@@ -464,17 +621,24 @@
     return { at: String(cursor.at), location: String(cursor.location) };
   }
 
-  function applySearchResult(result) {
+  function applyPreviousNames(payload) {
+    if (!Object.prototype.hasOwnProperty.call(payload || {}, 'previous_names')) {
+      return;
+    }
+    previousNameEntries.value = Array.isArray(payload.previous_names) ? payload.previous_names : [];
+  }
+
+  function applySearchResult(result, replaceRows = true) {
     if (result === null || result === undefined) {
       return;
     }
     hasSearchResult.value = true;
-    if (Object.prototype.hasOwnProperty.call(result, 'user')) {
+    if (result.user !== null && result.user !== undefined) {
       historyUser.value = result.user;
     }
+    applyPreviousNames(result);
     const rows = Array.isArray(result) ? result : result?.history;
-    if (Array.isArray(rows)) {
-      // Keep source order and every source row. Grouping belongs to the backend.
+    if (replaceRows && Array.isArray(rows)) {
       historyEntries.value = rows.slice();
       historyNextCursor.value = normalizeNextCursor(result?.next_cursor);
       historyHasMore.value =
@@ -486,25 +650,63 @@
     }
   }
 
-  function applyHistoryPayload(payload, append) {
-    const rows = Array.isArray(payload?.history) ? payload.history : [];
-    historyEntries.value = append ? historyEntries.value.concat(rows) : rows.slice();
-    if (Object.prototype.hasOwnProperty.call(payload || {}, 'user')) {
+  function historyRowKey(entry) {
+    return `${entry?.at || entry?.detected_at || ''}\0${entry?.location || ''}`;
+  }
+
+  function mergeHistoryRows(primaryRows, secondaryRows) {
+    const seen = new Set();
+    return primaryRows.concat(secondaryRows).filter((entry) => {
+      const key = historyRowKey(entry);
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function requireHistoryRows(payload) {
+    if (!Array.isArray(payload?.history)) {
+      const error = new Error('History payload is missing its history array.');
+      error.kind = 'server';
+      throw error;
+    }
+    return payload;
+  }
+
+  function applyHistoryPayload(payload, append, mergeLoadedPages = false) {
+    const rows = payload.history;
+    const existingRows = historyEntries.value;
+    historyEntries.value = mergeLoadedPages
+      ? mergeHistoryRows(rows, existingRows)
+      : append
+        ? mergeHistoryRows(existingRows, rows)
+        : rows.slice();
+    if (payload.user !== null && payload.user !== undefined) {
       historyUser.value = payload.user;
     }
-    historyArchive.value = typeof payload?.archive === 'string' ? payload.archive : '';
-    historyNextCursor.value = normalizeNextCursor(payload?.next_cursor);
-    historyHasMore.value =
-      payload?.has_more === true &&
-      (historyNextCursor.value !== null || rows.length >= HISTORY_PAGE_SIZE);
+    applyPreviousNames(payload);
+    if (typeof payload.archive === 'string') {
+      historyArchive.value = payload.archive;
+    }
+    if (!mergeLoadedPages) {
+      historyNextCursor.value = normalizeNextCursor(payload.next_cursor);
+      historyHasMore.value =
+        payload.has_more === true &&
+        (historyNextCursor.value !== null || rows.length >= HISTORY_PAGE_SIZE);
+      historyPageCount.value = append ? historyPageCount.value + 1 : 1;
+    }
     historyInitialized.value = true;
     historyErrorKind.value = '';
+    historyFailedOperation.value = '';
   }
 
   async function loadInitialHistory(userId, version) {
     if (!isCurrent(userId, version) || historyLoading.value || loadingMore.value) {
       return;
     }
+    const mergeLoadedPages = historyPageCount.value > 1;
     historyLoading.value = true;
     historyErrorKind.value = '';
     try {
@@ -512,15 +714,19 @@
       if (!isCurrent(userId, version)) {
         return;
       }
-      applyHistoryPayload(payload, false);
+      applyHistoryPayload(requireHistoryRows(payload), false, mergeLoadedPages);
     } catch (error) {
       if (!isCurrent(userId, version)) {
         return;
       }
+      historyFailedOperation.value = 'initial';
       historyErrorKind.value = error?.kind || 'server';
     } finally {
       if (isCurrent(userId, version)) {
         historyLoading.value = false;
+        if (canonicalRefreshPending) {
+          requestCanonicalHistory(userId, version);
+        }
       }
     }
   }
@@ -545,37 +751,53 @@
       if (!isCurrent(userId, version)) {
         return;
       }
-      applyHistoryPayload(payload, true);
+      applyHistoryPayload(requireHistoryRows(payload), true);
     } catch (error) {
       if (!isCurrent(userId, version)) {
         return;
       }
       // Existing rows and the current cursor/offset remain intact for an explicit retry.
+      historyFailedOperation.value = 'more';
       historyErrorKind.value = error?.kind || 'server';
     } finally {
       if (isCurrent(userId, version)) {
         loadingMore.value = false;
+        if (canonicalRefreshPending) {
+          requestCanonicalHistory(userId, version);
+        }
       }
     }
+  }
+
+  function requestCanonicalHistory(userId, version) {
+    if (!isCurrent(userId, version)) {
+      return;
+    }
+    if (historyLoading.value || loadingMore.value) {
+      canonicalRefreshPending = true;
+      return;
+    }
+    canonicalRefreshPending = false;
+    void loadInitialHistory(userId, version);
   }
 
   function retryHistory() {
     if (historyLoading.value || loadingMore.value) {
       return;
     }
-    if (historyInitialized.value) {
+    if (historyFailedOperation.value === 'more' && historyInitialized.value) {
       void loadMoreHistory();
     } else {
       void loadInitialHistory(activeUserId.value, requestVersion);
     }
   }
 
-  function handleSearchError(userId, version, error) {
+  function handleSearchError(userId, version, error, allowNotFoundEmpty = false) {
     if (!isCurrent(userId, version)) {
       return;
     }
     clearPollTimer();
-    if (error?.kind === 'notFound') {
+    if (allowNotFoundEmpty && error?.kind === 'notFound') {
       queryState.value = 'empty';
       resetResults();
       return;
@@ -598,32 +820,24 @@
     }
     progress.value = payload?.progress || null;
     if (payload?.status === 'partial') {
-      if (searchStartedFromEmpty.value) {
-        applySearchResult(payload.result);
-      }
+      applySearchResult(payload.result, historyEntries.value.length === 0);
       queryState.value = 'partial';
       schedulePoll(userId, version);
       return;
     }
     if (payload?.status === 'done') {
-      const needsCanonicalHistory = searchStartedFromEmpty.value;
-      if (needsCanonicalHistory) {
-        applySearchResult(payload.result);
-      }
-      searchStartedFromEmpty.value = false;
       queryState.value = 'done';
       clearPollTimer();
-      if (needsCanonicalHistory) {
-        void loadInitialHistory(userId, version);
-      }
+      // Search results are provisional; every completed search reloads canonical history.
+      requestCanonicalHistory(userId, version);
       return;
     }
     if (payload?.status === 'error') {
       const hasResult = payload?.result !== null && payload?.result !== undefined;
       const hasVisibleRows = historyEntries.value.length > 0;
-      if (hasResult && searchStartedFromEmpty.value) {
-        // A failed search can still provide the first visible rows for an empty initial page.
-        applySearchResult(payload.result);
+      if (hasResult) {
+        // Partial data may fill an empty first page, but never replaces existing local records.
+        applySearchResult(payload.result, !hasVisibleRows);
       }
       const noData = String(payload?.error || '').toLowerCase() === 'no data';
       if (!hasResult && noData && !hasVisibleRows) {
@@ -672,16 +886,9 @@
       if (!isCurrent(userId, version)) {
         return;
       }
-      applyHistoryPayload(historyPayload, false);
+      applyHistoryPayload(requireHistoryRows(historyPayload), false);
       historyLoading.value = false;
-      const shouldCreateSearch =
-        historyPayload?.has_more === true || historyEntries.value.length === 0;
-      if (!shouldCreateSearch) {
-        queryState.value = 'done';
-        return;
-      }
-
-      searchStartedFromEmpty.value = historyEntries.value.length === 0;
+      // An explicit search always requests a cloud refresh, even for a short complete local page.
       const payload = await createSearch(userId);
       if (!isCurrent(userId, version)) {
         return;
@@ -698,7 +905,7 @@
       if (isCurrent(userId, version)) {
         historyLoading.value = false;
       }
-      handleSearchError(userId, version, error);
+      handleSearchError(userId, version, error, true);
     }
   }
 
@@ -707,6 +914,8 @@
       return;
     }
     invalidateQuery();
+    historyLoading.value = false;
+    loadingMore.value = false;
     queryState.value = 'cancelled';
   }
 
@@ -729,8 +938,37 @@
   }
 
   function formatTime(value) {
+    if (value === null || value === undefined || value === '') {
+      return '';
+    }
     const parsed = dayjs(value);
     return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm') : '';
+  }
+
+  function formatSegmentPeriod(segment) {
+    const start = formatTime(segment?.startAt) || '—';
+    const end = formatTime(segment?.endAt) || '—';
+    return start === end
+      ? start
+      : t('view.feed.cloud_lookup.observed_period_range', { start, end });
+  }
+
+  function formatPreviousNamePeriod(name) {
+    const start = formatTime(name?.first_seen);
+    const end = formatTime(name?.last_seen);
+    if (!start && !end) {
+      return '—';
+    }
+    return t('view.feed.cloud_lookup.previous_name_period', {
+      start: start || '—',
+      end: end || '—'
+    });
+  }
+
+  function openProfile() {
+    if (activeUserId.value) {
+      showUserDialog(activeUserId.value);
+    }
   }
 
   function openDLCXSettings() {

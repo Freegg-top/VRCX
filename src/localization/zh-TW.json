@@ -346,7 +346,17 @@
         "history_loading_more": "正在載入更多...",
         "history_loaded": "已載入 {count} 條",
         "history_title": "雲端活動記錄",
+        "collapse_history": "折疊活動記錄",
+        "expand_history": "展開活動記錄",
         "history_empty": "暫無該玩家的雲端活動記錄。",
+        "observed_period": "觀測時間段",
+        "observed_period_range": "{start} – {end}",
+        "segment_observations": "{count} 次觀測",
+        "open_profile": "開啟 {name} 的資料",
+        "previous_names_title": "觀測到的曾用名",
+        "previous_names_description": "以下區間為觀測到該暱稱的大致時間，並非精確的改名時間。",
+        "previous_name_period": "大致觀測區間：{start} – {end}",
+        "previous_name_observations": "觀測到 {count} 次",
         "unknown_location": "未知位置",
         "instance": "實例",
         "access_region": "接入區域",
@@ -630,7 +640,7 @@
       "mutual_loading_hint": "在共同好友圖表頁面查看進度",
       "friend_number_toggle": "切換好友編號模式",
       "friend_number_mode_official": "官方好友編號",
-      "friend_number_mode_remapped": "按加好友時間由舊至新重編的編號"
+      "friend_number_mode_remapped": "保持官方順序，僅把顯示編號連續重編為1起"
     },
     "friend_network": {
       "cloud_badge": "雲端",

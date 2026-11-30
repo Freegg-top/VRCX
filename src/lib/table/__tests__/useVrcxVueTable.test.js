@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { computed, nextTick, ref, watch } from 'vue';
 
+import { createRemappedFriendNumbers } from '../../../shared/utils/friendNumber';
 import { useVrcxVueTable } from '../useVrcxVueTable';
 
 /**
@@ -458,5 +459,75 @@ describe('sorted rows with external column values', () => {
         await nextTick();
         expect(table.getRowModel().rows.map((row) => row.original.id)).toEqual(['usr_b', 'usr_c', 'usr_a']);
         expect(getNumbers()).toEqual([1, 2, 3]);
+    });
+
+    it('keeps default descending player order unchanged when official 9/1/4 becomes 3/1/2', async () => {
+        const friendNumberRemap = ref(false);
+        const data = ref([
+            { id: 'usr_a', ref: { $friendNumber: 9 } },
+            { id: 'usr_b', ref: { $friendNumber: 1 } },
+            { id: 'usr_c', ref: { $friendNumber: 4 } }
+        ]);
+        const addedAt = new Map([
+            ['usr_a', '2024-01-01T00:00:00.000Z'],
+            ['usr_b', '2026-01-01T00:00:00.000Z'],
+            ['usr_c', '2025-01-01T00:00:00.000Z']
+        ]);
+        const remappedNumbers = createRemappedFriendNumbers(data.value, addedAt);
+        const getFriendNumber = (id) => {
+            if (friendNumberRemap.value) {
+                return remappedNumbers.get(id) ?? 0;
+            }
+            return data.value.find((friend) => friend.id === id)?.ref.$friendNumber ?? 0;
+        };
+        const columns = computed(() => [
+            {
+                id: 'friendNumber',
+                accessorFn: (row) => getFriendNumber(row.id),
+                sortFn: (rowA, rowB) =>
+                    getFriendNumber(rowA.original.id) - getFriendNumber(rowB.original.id),
+                cell: ({ row }) => getFriendNumber(row.original.id)
+            }
+        ]);
+        const { table } = useVrcxVueTable({
+            get data() {
+                return data.value;
+            },
+            columns: columns.value,
+            initialSorting: [{ id: 'friendNumber', desc: true }]
+        });
+        watch(columns, (next) => {
+            table.setOptions((previous) => ({ ...previous, columns: next }));
+        });
+        watch(
+            friendNumberRemap,
+            () => {
+                data.value = [...data.value];
+            },
+            { flush: 'sync' }
+        );
+
+        const getIds = () => table.getRowModel().rows.map((row) => row.original.id);
+        const getNumbers = () =>
+            table.getRowModel().rows.map((row) => {
+                const cell = row.getAllCells().find((item) => item.column.id === 'friendNumber');
+                return cell.column.columnDef.cell(cell.getContext());
+            });
+
+        expect(Object.fromEntries(remappedNumbers)).toEqual({ usr_a: 3, usr_b: 1, usr_c: 2 });
+        expect(getIds()).toEqual(['usr_a', 'usr_c', 'usr_b']);
+        expect(getNumbers()).toEqual([9, 4, 1]);
+
+        friendNumberRemap.value = true;
+        await nextTick();
+
+        expect(getIds()).toEqual(['usr_a', 'usr_c', 'usr_b']);
+        expect(getNumbers()).toEqual([3, 2, 1]);
+
+        friendNumberRemap.value = false;
+        await nextTick();
+
+        expect(getIds()).toEqual(['usr_a', 'usr_c', 'usr_b']);
+        expect(getNumbers()).toEqual([9, 4, 1]);
     });
 });

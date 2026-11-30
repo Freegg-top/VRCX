@@ -360,7 +360,17 @@
         "history_loading_more": "Loading more...",
         "history_loaded": "Loaded {count} records",
         "history_title": "Cloud activity records",
+        "collapse_history": "Collapse activity records",
+        "expand_history": "Expand activity records",
         "history_empty": "No cloud activity recorded for this player.",
+        "observed_period": "Observed period",
+        "observed_period_range": "{start} – {end}",
+        "segment_observations": "{count} observations",
+        "open_profile": "Open {name}'s profile",
+        "previous_names_title": "Observed previous names",
+        "previous_names_description": "Date ranges show when each name was observed, not the exact time it changed.",
+        "previous_name_period": "Observed approximately {start} – {end}",
+        "previous_name_observations": "{count} observations",
         "unknown_location": "Unknown location",
         "instance": "Instance",
         "access_region": "Access region",
@@ -656,7 +666,7 @@
       "friend_number_label_official": "Official Number",
       "friend_number_label_remapped": "Remapped Number",
       "friend_number_mode_official": "Official friend number",
-      "friend_number_mode_remapped": "Renumbered by date added, oldest first"
+      "friend_number_mode_remapped": "Keeps official order, only renumbers display sequentially from 1"
     },
     "charts": {
       "instance_activity": {

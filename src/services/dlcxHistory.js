@@ -14,6 +14,7 @@
  *     worldName: string;
  *     worldKey: string;
  *     durationMs: number;
+ *     observations: object[];
  * }>}
  */
 export function normalizeDlcxHistory(payload) {
@@ -45,7 +46,8 @@ export function normalizeDlcxHistory(payload) {
                 at,
                 location,
                 worldId,
-                worldName
+                worldName,
+                rawEntry: entry
             };
         })
         .filter(Boolean)
@@ -58,6 +60,7 @@ export function normalizeDlcxHistory(payload) {
         if (previous && worldKey && previous.worldKey === worldKey) {
             previous.startAt = entry.at;
             previous.worldName = previous.worldName || entry.worldName;
+            previous.observations.push(entry.rawEntry);
             continue;
         }
         segments.push({
@@ -65,7 +68,8 @@ export function normalizeDlcxHistory(payload) {
             worldKey,
             startAt: entry.at,
             endAt: entry.at,
-            durationMs: 0
+            durationMs: 0,
+            observations: [entry.rawEntry]
         });
     }
 
