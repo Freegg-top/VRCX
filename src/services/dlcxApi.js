@@ -14,12 +14,7 @@ import { DLCX_API_BASE } from '../shared/constants/dlcx';
 class DLCXApiError extends Error {
   /**
    * @param {number} status HTTP 状态码, 网络层错误/未配置时为 0
-   * @param {'unauthorized'
-   *   | 'forbidden'
-   *   | 'notFound'
-   *   | 'server'
-   *   | 'network'
-   *   | 'notConfigured'} kind
+   * @param {'unauthorized' | 'forbidden' | 'notFound' | 'server' | 'network' | 'notConfigured'} kind
    * @param {string} message
    * @param {ErrorOptions} [options]
    */
@@ -133,14 +128,71 @@ async function request(path, query = {}, options = {}) {
  *
  * @param {string} userId Usr_ 开头的用户 ID
  * @param {number} [limit]
+ * @param {number | { at: string; location: string }} [offsetOrCursor] 数字为旧版 offset；游标对象优先使用
+ *   before_at/before_location
  * @returns {Promise<{
  *   user: object;
- *   history: { at: string; location: string; world_id: string; instance_id: string }[];
+ *   history: {
+ *     at: string;
+ *     location: string;
+ *     world_id: string;
+ *     instance_id: string;
+ *     raw?: object;
+ *   }[];
+ *   archive: string;
+ *   count: number;
+ *   has_more: boolean;
+ *   next_cursor?: { at: string; location: string } | null;
  * }>}
  * @throws {DLCXApiError} User 不存在时 kind 为 notFound (HTTP 404)
  */
-export async function getUserHistory(userId, limit = 200) {
-  return request(`/v1/user/${encodeURIComponent(userId)}/history`, { limit });
+export async function getUserHistory(userId, limit = 200, offsetOrCursor = 0) {
+  const hasCursor =
+    offsetOrCursor !== null &&
+    typeof offsetOrCursor === 'object' &&
+    offsetOrCursor.at !== null &&
+    offsetOrCursor.at !== undefined &&
+    offsetOrCursor.location !== null &&
+    offsetOrCursor.location !== undefined;
+  const query = hasCursor
+    ? {
+        limit,
+        before_at: offsetOrCursor.at,
+        before_location: offsetOrCursor.location
+      }
+    : { limit, offset: Number(offsetOrCursor) || 0 };
+  return request(`/v1/user/${encodeURIComponent(userId)}/history`, query);
+}
+
+/**
+ * 创建单个玩家的轻量异步搜索，返回 search_id 与初始状态。
+ *
+ * @param {string} userId
+ * @returns {Promise<{
+ *   search_id: string;
+ *   status: 'pending' | 'running' | 'partial' | 'done' | 'error';
+ * }>}
+ * @throws {DLCXApiError} 隔离玩家时 kind 为 notFound (HTTP 404)
+ */
+export async function createSearch(userId) {
+  return request(`/v1/user/${encodeURIComponent(userId)}/search`, {}, { method: 'POST' });
+}
+
+/**
+ * 按搜索 ID 查询轻量搜索状态、进度和 partial/done 结果。
+ *
+ * @param {string} searchId
+ * @returns {Promise<{
+ *   id: string;
+ *   user_id: string;
+ *   status: 'pending' | 'running' | 'partial' | 'done' | 'error';
+ *   progress: object | null;
+ *   result?: object;
+ * }>}
+ * @throws {DLCXApiError}
+ */
+export async function getSearchStatus(searchId) {
+  return request(`/v1/search/${encodeURIComponent(searchId)}`);
 }
 
 /**

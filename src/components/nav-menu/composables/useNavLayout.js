@@ -20,6 +20,7 @@ export function useNavLayout({ t, locale, router, dashboardStore, dashboards, di
     const navLayout = ref([]);
     const navLayoutReady = ref(false);
     const navHiddenKeys = ref([]);
+    let lastSavedNavConfigJson = null;
 
     const allNavDefinitions = computed(() => [...navDefinitions, ...dashboardStore.getDashboardNavDefinitions()]);
 
@@ -115,25 +116,29 @@ export function useNavLayout({ t, locale, router, dashboardStore, dashboards, di
         }
     };
 
-    const saveNavLayout = async (layout, hiddenKeys = []) => {
+    const saveNavLayout = async (layout, hiddenKeys = [], { dispatch = true } = {}) => {
         const normalizedHiddenKeys = normalizeHiddenKeys(
             [...hiddenKeys, ...getDefaultHiddenKeys(layout)],
             navDefinitionMap.value
         );
+        const navConfigJson = JSON.stringify({
+            layout,
+            hiddenKeys: normalizedHiddenKeys
+        });
+        if (navConfigJson === lastSavedNavConfigJson) {
+            return;
+        }
         try {
-            await configRepository.setString(
-                NAV_CONFIG_KEY,
-                JSON.stringify({
-                    layout,
-                    hiddenKeys: normalizedHiddenKeys
-                })
-            );
+            await configRepository.setString(NAV_CONFIG_KEY, navConfigJson);
+            lastSavedNavConfigJson = navConfigJson;
         } catch (error) {
             console.error('Failed to save custom nav', error);
             return;
         }
 
-        dispatchNavLayoutUpdated();
+        if (dispatch) {
+            dispatchNavLayoutUpdated();
+        }
     };
 
     const applyCustomNavLayout = async (layout, hiddenKeys = []) => {
@@ -190,7 +195,7 @@ export function useNavLayout({ t, locale, router, dashboardStore, dashboards, di
                     JSON.stringify(sanitized) !== JSON.stringify(fallbackLayout) ||
                     JSON.stringify(normalizedHiddenKeys) !== JSON.stringify(hiddenKeysData))
             ) {
-                await saveNavLayout(sanitized, normalizedHiddenKeys);
+                await saveNavLayout(sanitized, normalizedHiddenKeys, { dispatch: false });
             }
             navLayoutReady.value = true;
             navigateToFirstNavEntry();
