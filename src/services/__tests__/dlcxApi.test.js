@@ -36,7 +36,7 @@ describe('dlcxApi search requests', () => {
 
     await expect(getLicenseInfo()).resolves.toEqual({ search_remaining: 3 });
     expect(mocks.execute).toHaveBeenCalledWith({
-      url: 'https://dlcx.example.com/v1/license',
+      url: 'https://dlcx.example.com/v1/license/info',
       method: 'GET',
       headers: { Authorization: 'Bearer license-key' }
     });

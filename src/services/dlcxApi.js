@@ -177,7 +177,7 @@ export async function getUserHistory(userId, limit = 200, offsetOrCursor = 0) {
  * @returns {Promise<{ search_remaining: number } & Record<string, any>>}
  */
 export async function getLicenseInfo() {
-  return request('/v1/license');
+  return request('/v1/license/info');
 }
 
 /**
