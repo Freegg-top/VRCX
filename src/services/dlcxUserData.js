@@ -1,4 +1,5 @@
 import { getUserConnections } from '@/services/dlcxApi';
+import { getIsolatedUserIds } from '@/services/dlcxUserCardData';
 import { useUserStore } from '@/stores';
 
 const CLOUD_CONNECTIONS_LIMIT = 200;
@@ -58,8 +59,17 @@ export function buildCloudConnectionMap(payload) {
  */
 async function fetchMyCloudConnections(userId, generation) {
     try {
+        // 好友的好友与共同好友的云端回退共用此 Map, 在源头剔除隔离玩家.
+        // 名单不可知时不返回任何云端关系, 避免泄漏隔离用户.
+        const isolatedIds = await getIsolatedUserIds();
+        if (isolatedIds === null) {
+            return null;
+        }
         const payload = await getUserConnections(userId, CLOUD_CONNECTIONS_LIMIT);
         const connections = buildCloudConnectionMap(payload);
+        for (const isolatedId of isolatedIds) {
+            connections.delete(isolatedId);
+        }
         if (generation === cacheGeneration && useUserStore().currentUser.id === userId) {
             cache = { userId, connections, fetchedAt: Date.now() };
         }

@@ -273,7 +273,13 @@
             "favorites_only_tooltip": "Filtruj tylko ulubione",
             "search_placeholder": "Szukaj",
             "filter_placeholder": "Filtruj",
-            "load_mutual_friends": "Załaduj wspólnych znajomych"
+            "load_mutual_friends": "Załaduj wspólnych znajomych",
+            "friend_number_toggle": "Przełącz tryb numerów znajomych",
+            "friend_number_mode_official": "Oficjalny numer znajomego",
+            "friend_number_mode_remapped": "Numer przypisany według daty dodania, od najstarszej"
+        },
+        "friend_groups": {
+            "empty": "Brak danych — zostaną wyświetlone automatycznie po zapisaniu przez sondowanie w tle (ok. kilka minut)."
         },
         "charts": {
             "instance_activity": {

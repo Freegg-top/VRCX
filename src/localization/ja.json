@@ -519,7 +519,13 @@
             "search_placeholder": "検索...",
             "filter_placeholder": "フィルター",
             "load_mutual_friends": "共通のフレンドを読み込む",
-            "mutual_loading_hint": "進捗は共通のフレンドグラフページで確認できます"
+            "mutual_loading_hint": "進捗は共通のフレンドグラフページで確認できます",
+            "friend_number_toggle": "フレンド番号モードを切り替え",
+            "friend_number_mode_official": "公式のフレンド番号",
+            "friend_number_mode_remapped": "フレンド追加日時の古い順に再割り当てした番号"
+        },
+        "friend_groups": {
+            "empty": "データがありません。バックグラウンドのポーリングが書き込むと自動的に表示されます（数分程度）。"
         },
         "charts": {
             "instance_activity": {

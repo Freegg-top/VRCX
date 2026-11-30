@@ -12,18 +12,23 @@ import { DLCX_API_BASE } from '../shared/constants/dlcx';
  * notFound 目标不存在, network 出网失败, server 其余服务端异常.
  */
 class DLCXApiError extends Error {
-    /**
-     * @param {number} status HTTP 状态码, 网络层错误/未配置时为 0
-     * @param {'unauthorized' | 'forbidden' | 'notFound' | 'server' | 'network' | 'notConfigured'} kind
-     * @param {string} message
-     * @param {ErrorOptions} [options]
-     */
-    constructor(status, kind, message, options) {
-        super(message, options);
-        this.name = 'DLCXApiError';
-        this.status = status;
-        this.kind = kind;
-    }
+  /**
+   * @param {number} status HTTP 状态码, 网络层错误/未配置时为 0
+   * @param {'unauthorized'
+   *   | 'forbidden'
+   *   | 'notFound'
+   *   | 'server'
+   *   | 'network'
+   *   | 'notConfigured'} kind
+   * @param {string} message
+   * @param {ErrorOptions} [options]
+   */
+  constructor(status, kind, message, options) {
+    super(message, options);
+    this.name = 'DLCXApiError';
+    this.status = status;
+    this.kind = kind;
+  }
 }
 
 /**
@@ -32,9 +37,9 @@ class DLCXApiError extends Error {
  * @returns {string}
  */
 function getApiBase() {
-    const dlcxSettingsStore = useDLCXSettingsStore();
-    const base = String(dlcxSettingsStore.apiBase || '').trim();
-    return (base || DLCX_API_BASE).replace(/\/+$/, '');
+  const dlcxSettingsStore = useDLCXSettingsStore();
+  const base = String(dlcxSettingsStore.apiBase || '').trim();
+  return (base || DLCX_API_BASE).replace(/\/+$/, '');
 }
 
 /**
@@ -45,70 +50,82 @@ function getApiBase() {
  * @returns {string}
  */
 function buildUrl(path, query = {}) {
-    const url = new URL(getApiBase() + path);
-    Object.entries(query).forEach(([key, value]) => {
-        url.searchParams.set(key, String(value));
-    });
-    return url.toString();
+  const url = new URL(getApiBase() + path);
+  Object.entries(query).forEach(([key, value]) => {
+    url.searchParams.set(key, String(value));
+  });
+  return url.toString();
 }
 
 /**
- * 发送带 Bearer license 的 GET 请求并统一映射状态码.
+ * 发送带 Bearer license 的请求并统一映射状态码.
  * 401/403 时同步回写全局 license 状态, 200 视为 license 有效.
  *
  * @param {string} path
  * @param {Record<string, string | number>} [query]
+ * @param {{ method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: any }} [options]
  * @returns {Promise<any>} 解析后的 JSON 响应体
  * @throws {DLCXApiError}
  */
-async function request(path, query = {}) {
-    const dlcxSettingsStore = useDLCXSettingsStore();
-    const license = String(dlcxSettingsStore.licenseKey || '').trim();
-    if (!license) {
-        throw new DLCXApiError(0, 'notConfigured', 'DLCX license key is not configured');
+async function request(path, query = {}, options = {}) {
+  const dlcxSettingsStore = useDLCXSettingsStore();
+  const license = String(dlcxSettingsStore.licenseKey || '').trim();
+  if (!license) {
+    throw new DLCXApiError(0, 'notConfigured', 'DLCX license key is not configured');
+  }
+  /** @type {string} */
+  let url;
+  try {
+    url = buildUrl(path, query);
+  } catch (error) {
+    // 非法 apiBase (如手滑填入非 URL 文本) → 统一映射为 notConfigured, 不抛裸 TypeError
+    throw new DLCXApiError(0, 'notConfigured', 'DLCX apiBase is not a valid URL', { cause: error });
+  }
+  /** @type {{ status: number; data?: string }} */
+  let response;
+  try {
+    const headers = {
+      Authorization: `Bearer ${license}`
+    };
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
     }
-    /** @type {string} */
-    let url;
-    try {
-        url = buildUrl(path, query);
-    } catch (error) {
-        // 非法 apiBase (如手滑填入非 URL 文本) → 统一映射为 notConfigured, 不抛裸 TypeError
-        throw new DLCXApiError(0, 'notConfigured', 'DLCX apiBase is not a valid URL', { cause: error });
-    }
-    /** @type {{ status: number; data?: string }} */
-    let response;
-    try {
-        response = await webApiService.execute({
-            url,
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${license}`
-            }
-        });
-    } catch (error) {
-        // execute 在 Item1 === -1 时 throw (网络层错误), 不携带 HTTP 状态码
-        throw new DLCXApiError(0, 'network', `DLCX request failed: ${url}`, { cause: error });
-    }
-    if (response.status === 401) {
-        dlcxSettingsStore.setLicenseStatus('invalid');
-        throw new DLCXApiError(401, 'unauthorized', 'DLCX license key is invalid');
-    }
-    if (response.status === 403) {
-        dlcxSettingsStore.setLicenseStatus('expired');
-        throw new DLCXApiError(403, 'forbidden', 'DLCX license key is revoked or expired');
-    }
-    if (response.status === 404) {
-        throw new DLCXApiError(404, 'notFound', `DLCX target not found: ${path}`);
-    }
-    if (response.status !== 200) {
-        throw new DLCXApiError(response.status, 'server', `DLCX server returned status ${response.status}`);
-    }
-    dlcxSettingsStore.setLicenseStatus('ok');
-    try {
-        return JSON.parse(String(response.data));
-    } catch (error) {
-        throw new DLCXApiError(response.status, 'server', 'DLCX returned invalid JSON', { cause: error });
-    }
+    response = await webApiService.execute({
+      url,
+      method: options.method || 'GET',
+      headers,
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {})
+    });
+  } catch (error) {
+    // execute 在 Item1 === -1 时 throw (网络层错误), 不携带 HTTP 状态码
+    throw new DLCXApiError(0, 'network', `DLCX request failed: ${url}`, { cause: error });
+  }
+  if (response.status === 401) {
+    dlcxSettingsStore.setLicenseStatus('invalid');
+    throw new DLCXApiError(401, 'unauthorized', 'DLCX license key is invalid');
+  }
+  if (response.status === 403) {
+    dlcxSettingsStore.setLicenseStatus('expired');
+    throw new DLCXApiError(403, 'forbidden', 'DLCX license key is revoked or expired');
+  }
+  if (response.status === 404) {
+    throw new DLCXApiError(404, 'notFound', `DLCX target not found: ${path}`);
+  }
+  if (response.status !== 200) {
+    throw new DLCXApiError(
+      response.status,
+      'server',
+      `DLCX server returned status ${response.status}`
+    );
+  }
+  dlcxSettingsStore.setLicenseStatus('ok');
+  try {
+    return JSON.parse(String(response.data));
+  } catch (error) {
+    throw new DLCXApiError(response.status, 'server', 'DLCX returned invalid JSON', {
+      cause: error
+    });
+  }
 }
 
 /**
@@ -117,13 +134,45 @@ async function request(path, query = {}) {
  * @param {string} userId Usr_ 开头的用户 ID
  * @param {number} [limit]
  * @returns {Promise<{
- *     user: object;
- *     history: { at: string; location: string; world_id: string; instance_id: string }[];
+ *   user: object;
+ *   history: { at: string; location: string; world_id: string; instance_id: string }[];
  * }>}
  * @throws {DLCXApiError} User 不存在时 kind 为 notFound (HTTP 404)
  */
 export async function getUserHistory(userId, limit = 200) {
-    return request(`/v1/user/${encodeURIComponent(userId)}/history`, { limit });
+  return request(`/v1/user/${encodeURIComponent(userId)}/history`, { limit });
+}
+
+/**
+ * 提交单个玩家的全量异步回溯工单.
+ *
+ * @param {string} userId
+ * @returns {Promise<any>}
+ * @throws {DLCXApiError} 隔离玩家时 kind 为 notFound (HTTP 404)
+ */
+export async function triggerLookup(userId) {
+  return request(`/v1/user/${encodeURIComponent(userId)}/lookup`, {}, { method: 'POST' });
+}
+
+/**
+ * 查询单个玩家的异步回溯进度与结果.
+ *
+ * @param {string} userId
+ * @returns {Promise<any>}
+ * @throws {DLCXApiError}
+ */
+export async function getLookupStatus(userId) {
+  return request(`/v1/user/${encodeURIComponent(userId)}/lookup-status`);
+}
+
+/**
+ * 查询管理员隔离名单, 供客户端在展示云端数据前统一过滤.
+ *
+ * @returns {Promise<{ user_ids: string[] }>}
+ * @throws {DLCXApiError}
+ */
+export async function getIsolatedUsers() {
+  return request('/v1/isolated');
 }
 
 /**
@@ -132,20 +181,20 @@ export async function getUserHistory(userId, limit = 200) {
  * @param {string} userId Usr_ 开头的用户 ID
  * @param {number} [limit]
  * @returns {Promise<{
- *     results: {
- *         other_id: string;
- *         display_name: string;
- *         avatar_url: string;
- *         instance_id: string;
- *         co_seen_count: number;
- *         first_seen: string;
- *         last_seen: string;
- *     }[];
+ *   results: {
+ *     other_id: string;
+ *     display_name: string;
+ *     avatar_url: string;
+ *     instance_id: string;
+ *     co_seen_count: number;
+ *     first_seen: string;
+ *     last_seen: string;
+ *   }[];
  * }>}
  * @throws {DLCXApiError}
  */
 export async function getUserConnections(userId, limit = 50) {
-    return request(`/v1/connections/${encodeURIComponent(userId)}`, { limit });
+  return request(`/v1/connections/${encodeURIComponent(userId)}`, { limit });
 }
 
 /**
@@ -155,12 +204,18 @@ export async function getUserConnections(userId, limit = 50) {
  * @param {string} loc 完整 location
  * @param {number} [limit]
  * @returns {Promise<{
- *     results: { user_id: string; display_name: string; at: string; location: string; world_id: string }[];
+ *   results: {
+ *     user_id: string;
+ *     display_name: string;
+ *     at: string;
+ *     location: string;
+ *     world_id: string;
+ *   }[];
  * }>}
  * @throws {DLCXApiError}
  */
 export async function getInstanceRoster(loc, limit = 200) {
-    return request(`/v1/instance/${encodeURIComponent(loc)}`, { limit });
+  return request(`/v1/instance/${encodeURIComponent(loc)}`, { limit });
 }
 
 /**
@@ -170,16 +225,16 @@ export async function getInstanceRoster(loc, limit = 200) {
  * @returns {'ok' | 'invalid' | 'expired' | 'offline'}
  */
 function mapProbeStatus(status) {
-    if (status === 200) {
-        return 'ok';
-    }
-    if (status === 401) {
-        return 'invalid';
-    }
-    if (status === 403) {
-        return 'expired';
-    }
-    return 'offline';
+  if (status === 200) {
+    return 'ok';
+  }
+  if (status === 401) {
+    return 'invalid';
+  }
+  if (status === 403) {
+    return 'expired';
+  }
+  return 'offline';
 }
 
 /**
@@ -190,29 +245,29 @@ function mapProbeStatus(status) {
  * @returns {Promise<'invalid' | 'ok' | 'expired' | 'offline'>} 探测后的 license 状态
  */
 export async function probeLicense() {
-    const dlcxSettingsStore = useDLCXSettingsStore();
-    const license = String(dlcxSettingsStore.licenseKey || '').trim();
-    if (!license) {
-        dlcxSettingsStore.setLicenseStatus('invalid');
-        return 'invalid';
-    }
-    dlcxSettingsStore.setLicenseStatus('checking');
-    /** @type {'invalid' | 'ok' | 'expired' | 'offline'} */
-    let result;
-    try {
-        const response = await webApiService.execute({
-            url: buildUrl(`/v1/instance/${encodeURIComponent('wrld_dlcx-probe:0')}`, { limit: 1 }),
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${license}`
-            }
-        });
-        result = mapProbeStatus(response.status);
-    } catch {
-        result = 'offline';
-    }
-    dlcxSettingsStore.setLicenseStatus(result);
-    return result;
+  const dlcxSettingsStore = useDLCXSettingsStore();
+  const license = String(dlcxSettingsStore.licenseKey || '').trim();
+  if (!license) {
+    dlcxSettingsStore.setLicenseStatus('invalid');
+    return 'invalid';
+  }
+  dlcxSettingsStore.setLicenseStatus('checking');
+  /** @type {'invalid' | 'ok' | 'expired' | 'offline'} */
+  let result;
+  try {
+    const response = await webApiService.execute({
+      url: buildUrl(`/v1/instance/${encodeURIComponent('wrld_dlcx-probe:0')}`, { limit: 1 }),
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${license}`
+      }
+    });
+    result = mapProbeStatus(response.status);
+  } catch {
+    result = 'offline';
+  }
+  dlcxSettingsStore.setLicenseStatus(result);
+  return result;
 }
 
 export { DLCXApiError };

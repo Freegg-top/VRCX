@@ -531,7 +531,13 @@
             "search_placeholder": "Keresés",
             "filter_placeholder": "Szűrés",
             "load_mutual_friends": "Közös barátok betöltése",
-            "mutual_loading_hint": "A haladást a Közös barátok hálózat oldalon követheted"
+            "mutual_loading_hint": "A haladást a Közös barátok hálózat oldalon követheted",
+            "friend_number_toggle": "Barátszám mód váltása",
+            "friend_number_mode_official": "Hivatalos barátszám",
+            "friend_number_mode_remapped": "A barátságkötés dátuma szerinti újraszámozás, a legrégebbitől"
+        },
+        "friend_groups": {
+            "empty": "Még nincs adat; automatikusan megjelenik, miután a háttérbeli lekérdezés felírta (néhány perc)."
         },
         "charts": {
             "instance_activity": {

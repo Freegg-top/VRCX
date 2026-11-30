@@ -3,6 +3,7 @@
         <Popover :open="isOpen && candidates.length > 0" @update:open="handleOpenChange">
             <PopoverTrigger as-child>
                 <Input
+                    :id="inputId || undefined"
                     :model-value="modelValue"
                     class="w-full"
                     :placeholder="placeholder"
@@ -83,6 +84,7 @@
 
     const props = defineProps({
         modelValue: { type: String, default: '' },
+        inputId: { type: String, default: '' },
         placeholder: { type: String, default: '' },
         disabled: { type: Boolean, default: false }
     });

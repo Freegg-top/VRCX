@@ -3,6 +3,17 @@ import { dbVars } from '../database';
 import sqliteService from '../sqlite.js';
 
 const friendLogHistory = {
+    async getFriendLogFirstAddedAt() {
+        const result = [];
+        await sqliteService.execute((dbRow) => {
+            result.push({
+                userId: dbRow[0],
+                createdAt: dbRow[1]
+            });
+        }, `SELECT user_id, MIN(created_at) FROM ${dbVars.userPrefix}_friend_log_history WHERE type = 'Friend' GROUP BY user_id`);
+        return result;
+    },
+
     async getFriendLogHistory() {
         var friendLogHistory = [];
         await sqliteService.execute((dbRow) => {

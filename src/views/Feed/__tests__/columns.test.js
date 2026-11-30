@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+const mockStores = vi.hoisted(() => ({
+    friends: new Map(),
+    watchedUsers: new Map(),
+    cachedUsers: new Map()
+}));
+
 vi.mock('../../../plugins/i18n', () => ({
     i18n: {
         global: {
@@ -11,7 +17,10 @@ vi.mock('../../../plugins/i18n', () => ({
 vi.mock('../../../stores', () => ({
     useGalleryStore: () => ({
         showFullscreenImageDialog: vi.fn()
-    })
+    }),
+    useFriendStore: () => ({ friends: mockStores.friends }),
+    useUserStore: () => ({ cachedUsers: mockStores.cachedUsers }),
+    useWatchedStore: () => ({ watchedUsers: mockStores.watchedUsers })
 }));
 
 vi.mock('../../../coordinators/userCoordinator', () => ({
@@ -54,7 +63,8 @@ vi.mock('lucide-vue-next', () => ({
     ArrowRight: 'ArrowRight',
     ArrowUpDown: 'ArrowUpDown',
     ChevronDown: 'ChevronDown',
-    ChevronRight: 'ChevronRight'
+    ChevronRight: 'ChevronRight',
+    Eye: 'Eye'
 }));
 
 import { columns } from '../columns.jsx';
@@ -84,6 +94,9 @@ function findNode(node, predicate) {
 describe('views/Feed/columns.jsx', () => {
     beforeEach(() => {
         globalThis.React = { createElement };
+        mockStores.friends.clear();
+        mockStores.watchedUsers.clear();
+        mockStores.cachedUsers.clear();
     });
 
     test('renders current bio text in detail cell', () => {
@@ -120,5 +133,47 @@ describe('views/Feed/columns.jsx', () => {
         expect(preNode.props.innerHTML).toContain('x-text-added');
         expect(preNode.props.innerHTML).toContain('x-text-removed');
         expect(preNode.props.innerHTML).toContain('<br>');
+    });
+
+    function renderUserCell(userId) {
+        const userCol = columns.find((c) => c.accessorKey === 'displayName');
+        return userCol.cell({
+            row: {
+                original: {
+                    type: 'GPS',
+                    userId,
+                    displayName: 'Test Player'
+                }
+            }
+        });
+    }
+
+    test('shows a watched badge for watched non-friends', () => {
+        mockStores.watchedUsers.set('usr_watched', { userId: 'usr_watched' });
+
+        const vnode = renderUserCell('usr_watched');
+        const badge = findNode(vnode, (n) => n.type === 'Badge');
+        const icon = findNode(badge, (n) => n.type === 'Eye');
+
+        expect(badge.children).toContain('view.feed.watched_badge');
+        expect(icon.props.strokeWidth).toBe(1.7);
+        expect(icon.props['aria-hidden']).toBe('true');
+    });
+
+    test('does not show a watched badge when the watched user is also a friend', () => {
+        mockStores.watchedUsers.set('usr_friend', { userId: 'usr_friend' });
+        mockStores.friends.set('usr_friend', { id: 'usr_friend' });
+
+        const vnode = renderUserCell('usr_friend');
+
+        expect(findNode(vnode, (n) => n.type === 'Badge')).toBeNull();
+    });
+
+    test('does not show a watched badge for friends outside the watch list', () => {
+        mockStores.friends.set('usr_friend', { id: 'usr_friend' });
+
+        const vnode = renderUserCell('usr_friend');
+
+        expect(findNode(vnode, (n) => n.type === 'Badge')).toBeNull();
     });
 });

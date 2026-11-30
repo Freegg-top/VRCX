@@ -35,6 +35,19 @@ let authStopped = false;
 let authWarningShown = false;
 let unwatchFns = [];
 
+let discoveryTrackedLocation = '';
+let lastSuccessfulWorldId = '';
+let lastSuccessfulDiscoveryAt = 0;
+let discoveryPollTimer = null;
+let activeDiscoveryRequestId = 0;
+let nextDiscoveryRequestId = 0;
+let queuedDiscoveryReport = false;
+let queuedImmediateDiscoveryReport = false;
+let queuedForcedDiscoveryReport = false;
+let discoveryAuthStopped = false;
+
+const WORLD_ID_REGEX = /^wrld_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 /**
  * 仅允许 VRChat 实例 location, 并在客户端预过滤所有私密实例标记.
  *
@@ -48,6 +61,20 @@ export function isPublicInstanceLocation(location) {
     }
     const lower = value.toLowerCase();
     return !lower.includes('~private') && !lower.includes('~friends') && !lower.includes('~hidden');
+}
+
+/**
+ * 匿名世界发现只保留 location 冒号前且严格符合 wrld_UUID 的世界 ID.
+ * 实例类型、实例 ID、region、用户 ID 等后缀绝不会进入 payload.
+ *
+ * @param {unknown} location
+ * @returns {{ worlds: string[] } | null}
+ */
+export function buildWorldDiscoveryPayload(location) {
+    const worldId = String(location || '')
+        .split(':', 1)[0]
+        .trim();
+    return WORLD_ID_REGEX.test(worldId) ? { worlds: [worldId] } : null;
 }
 
 /**
@@ -205,6 +232,27 @@ function clearIngestState() {
     queuedForcedReport = false;
 }
 
+function stopDiscoveryPolling() {
+    if (discoveryPollTimer !== null) {
+        workerTimers.clearInterval(discoveryPollTimer);
+        discoveryPollTimer = null;
+    }
+}
+
+/**
+ * 世界发现使用独立清理状态; 关闭开关/登出后在飞响应不能再更新状态或触发后续请求.
+ */
+function clearDiscoveryState() {
+    discoveryTrackedLocation = '';
+    lastSuccessfulWorldId = '';
+    lastSuccessfulDiscoveryAt = 0;
+    stopDiscoveryPolling();
+    activeDiscoveryRequestId = 0;
+    queuedDiscoveryReport = false;
+    queuedImmediateDiscoveryReport = false;
+    queuedForcedDiscoveryReport = false;
+}
+
 /**
  * @returns {boolean}
  */
@@ -218,6 +266,25 @@ function canReport() {
             settings.ingestEnabled &&
             String(settings.licenseKey || '').trim() &&
             !authStopped
+        );
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * @returns {boolean}
+ */
+function canDiscoverWorlds() {
+    try {
+        const settings = useDLCXSettingsStore();
+        return Boolean(
+            settingsReady &&
+            initialized &&
+            watchState.isLoggedIn &&
+            settings.discoveryEnabled &&
+            String(settings.licenseKey || '').trim() &&
+            !discoveryAuthStopped
         );
     } catch {
         return false;
@@ -382,6 +449,116 @@ function reportNowIfReady() {
 }
 
 /**
+ * 世界发现与 roster 上报完全分离: 不读取玩家名单, 不发送 location 原串.
+ * immediate 用于开启与换房; 轮询仅在世界变化或 5 分钟心跳到期时发送.
+ *
+ * @param {boolean} immediate
+ * @param {boolean} force
+ * @returns {Promise<void>}
+ */
+async function requestWorldDiscovery(immediate, force) {
+    if (!canDiscoverWorlds()) {
+        return;
+    }
+    if (activeDiscoveryRequestId) {
+        queuedDiscoveryReport = true;
+        queuedImmediateDiscoveryReport ||= immediate;
+        queuedForcedDiscoveryReport ||= force || immediate;
+        return;
+    }
+
+    let payload;
+    try {
+        payload = buildWorldDiscoveryPayload(useLocationStore().lastLocation?.location);
+    } catch {
+        return;
+    }
+    if (!payload) {
+        return;
+    }
+    const worldId = payload.worlds[0];
+    const heartbeatDue = Date.now() - lastSuccessfulDiscoveryAt >= INGEST_HEARTBEAT_MS;
+    if (!immediate && !force && !heartbeatDue && worldId === lastSuccessfulWorldId) {
+        return;
+    }
+
+    const settings = useDLCXSettingsStore();
+    const license = String(settings.licenseKey || '').trim();
+    const apiBase = String(settings.apiBase || DLCX_API_BASE)
+        .trim()
+        .replace(/\/+$/, '');
+    const requestId = ++nextDiscoveryRequestId;
+    activeDiscoveryRequestId = requestId;
+
+    try {
+        /** @type {import('@/types/vrcx').WebApiOptions & { keepalive: boolean }} */
+        const request = {
+            url: `${apiBase || DLCX_API_BASE}/v1/ingest/world`,
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${license}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload),
+            keepalive: true
+        };
+        const response = await webApiService.execute(request);
+        if (activeDiscoveryRequestId !== requestId) {
+            return;
+        }
+        if (response.status === 202) {
+            lastSuccessfulWorldId = worldId;
+            lastSuccessfulDiscoveryAt = Date.now();
+            discoveryAuthStopped = false;
+        } else if (response.status === 401 || response.status === 403) {
+            // ingest scope 鉴权失败时停止本周期; 静默等待 license/apiBase 变化.
+            discoveryAuthStopped = true;
+            stopDiscoveryPolling();
+        }
+        // 其他失败不额外重试, 后续 60s 轮询可自然再试.
+    } catch {
+        // 网络失败静默降级, 不影响游戏日志处理.
+    } finally {
+        if (activeDiscoveryRequestId === requestId) {
+            activeDiscoveryRequestId = 0;
+            const shouldFlush = queuedDiscoveryReport;
+            const queuedImmediate = queuedImmediateDiscoveryReport;
+            const queuedForce = queuedForcedDiscoveryReport;
+            queuedDiscoveryReport = false;
+            queuedImmediateDiscoveryReport = false;
+            queuedForcedDiscoveryReport = false;
+            if (shouldFlush) {
+                void requestWorldDiscovery(queuedImmediate, queuedForce).catch(() => {});
+            }
+        }
+    }
+}
+
+function reportWorldDiscoveryNow() {
+    try {
+        void requestWorldDiscovery(true, true).catch(() => {});
+    } catch {
+        // 同步异常也不能泄漏到游戏日志处理链.
+    }
+}
+
+function startDiscoveryPolling() {
+    if (discoveryPollTimer !== null || !canDiscoverWorlds()) {
+        return;
+    }
+    discoveryPollTimer = workerTimers.setInterval(() => {
+        void requestWorldDiscovery(false, false).catch(() => {});
+    }, INGEST_POLL_INTERVAL_MS);
+}
+
+function reportWorldDiscoveryNowIfReady() {
+    if (canDiscoverWorlds()) {
+        startDiscoveryPolling();
+        reportWorldDiscoveryNow();
+    }
+}
+
+/**
  * 游戏日志协调器在原有 entry 落库后调用. join/left 已由 playerList 快照覆盖,
  * 因而无需额外维护 roster 或 dirty 标记; 下一次 60s 轮询自然发现变化.
  *
@@ -394,16 +571,25 @@ export function notifyIngestGameLog(gameLog, lastLocation) {
             return;
         }
         const location = String(gameLog.location || lastLocation || '').trim();
-        if (location === trackedLocation) {
+        if (location === trackedLocation && location === discoveryTrackedLocation) {
             return;
         }
-        trackedLocation = location;
-        clearRetry();
-        retryAttempt = 0;
-        queuedReport = false;
-        queuedImmediateReport = false;
-        queuedForcedReport = false;
-        reportNowIfReady();
+        if (location !== trackedLocation) {
+            trackedLocation = location;
+            clearRetry();
+            retryAttempt = 0;
+            queuedReport = false;
+            queuedImmediateReport = false;
+            queuedForcedReport = false;
+            reportNowIfReady();
+        }
+        if (location !== discoveryTrackedLocation) {
+            discoveryTrackedLocation = location;
+            queuedDiscoveryReport = false;
+            queuedImmediateDiscoveryReport = false;
+            queuedForcedDiscoveryReport = false;
+            reportWorldDiscoveryNowIfReady();
+        }
     } catch {
         // 上报模块任何异常都不得影响主功能.
     }
@@ -433,14 +619,33 @@ export function initDLCXIngest() {
             }
         ),
         watch(
+            () => settings.discoveryEnabled,
+            (enabled) => {
+                if (!enabled) {
+                    clearDiscoveryState();
+                    return;
+                }
+                if (settingsReady) {
+                    reportWorldDiscoveryNowIfReady();
+                }
+            }
+        ),
+        watch(
             () => [settings.licenseKey, settings.apiBase],
             () => {
                 authStopped = false;
                 authWarningShown = false;
                 retryAttempt = 0;
                 clearRetry();
+                discoveryAuthStopped = false;
+                // 作废旧凭证的在飞请求, 防止迟到的 401/403 阻塞新配置.
+                activeDiscoveryRequestId = 0;
+                queuedDiscoveryReport = false;
+                queuedImmediateDiscoveryReport = false;
+                queuedForcedDiscoveryReport = false;
                 if (settingsReady) {
                     reportNowIfReady();
+                    reportWorldDiscoveryNowIfReady();
                 }
             }
         ),
@@ -449,8 +654,10 @@ export function initDLCXIngest() {
             (loggedIn) => {
                 if (!loggedIn) {
                     clearIngestState();
+                    clearDiscoveryState();
                 } else if (settingsReady) {
                     startPolling();
+                    startDiscoveryPolling();
                 }
             }
         )
@@ -464,6 +671,7 @@ export function initDLCXIngest() {
             }
             settingsReady = true;
             reportNowIfReady();
+            reportWorldDiscoveryNowIfReady();
         })
         .catch(() => {
             // 配置不可用时保持关闭, 不影响主流程.
@@ -475,6 +683,7 @@ export function initDLCXIngest() {
  */
 export function resetDLCXIngestForTests() {
     clearIngestState();
+    clearDiscoveryState();
     for (const unwatch of unwatchFns) {
         unwatch();
     }
@@ -483,4 +692,7 @@ export function resetDLCXIngestForTests() {
     settingsReady = false;
     authStopped = false;
     authWarningShown = false;
+    discoveryAuthStopped = false;
+    nextRequestId = 0;
+    nextDiscoveryRequestId = 0;
 }

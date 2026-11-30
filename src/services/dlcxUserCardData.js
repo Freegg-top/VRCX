@@ -1,7 +1,8 @@
-import { getUserHistory } from './dlcxApi';
+import { getUserHistory, getIsolatedUsers } from './dlcxApi';
 
 const CLOUD_OBSERVATION_TTL_MS = 5 * 60 * 1000;
 const CLOUD_OBSERVATION_CACHE_LIMIT = 50;
+const ISOLATED_LIST_TTL_MS = 5 * 60 * 1000;
 const AVAILABLE_LICENSE_STATUSES = new Set(['ok', 'unknown', 'checking']);
 
 /** @type {Map<string, { summary: CloudObservationSummary | null; fetchedAt: number }>} */
@@ -10,8 +11,80 @@ const observationCache = new Map();
 const pendingObservations = new Map();
 
 /**
- * @typedef {{ firstSeen: string; lastSeen: string; lastLocation?: string; lastWorldId?: string }} CloudObservationSummary
+ * @typedef {{ firstSeen: string; lastSeen: string; count?: number; lastLocation?: string; lastWorldId?: string }} CloudObservationSummary
  */
+
+// 隔离区名单缓存: fetchedAt 为 0 表示从未加载, list 为 null 表示请求失败.
+// 请求失败视为「名单不可知」: fail-closed, 云端观测数据一律不展示.
+/** @type {{ ids: Set<string> | null; fetchedAt: number } | null} */
+let isolatedListCache = null;
+/** @type {Promise<Set<string> | null> | null} */
+let isolatedListPending = null;
+let isolatedListGeneration = 0;
+
+/**
+ * 拉取管理员隔离名单并缓存 5 分钟. 无授权/网络失败返回 null,
+ * 调用方必须把 null 当作「名单不可知」而非「名单为空」处理.
+ *
+ * @returns {Promise<Set<string> | null>} 隔离 user_id 集合, 不可用时为 null
+ */
+export function getIsolatedUserIds() {
+    if (isolatedListCache && Date.now() - isolatedListCache.fetchedAt < ISOLATED_LIST_TTL_MS) {
+        return Promise.resolve(isolatedListCache.ids);
+    }
+    if (isolatedListPending) {
+        return isolatedListPending;
+    }
+    const generation = isolatedListGeneration;
+    const request = getIsolatedUsers()
+        .then((payload) => {
+            const ids = new Set(
+                (Array.isArray(payload?.user_ids) ? payload.user_ids : [])
+                    .map((id) =>
+                        String(id || '')
+                            .trim()
+                            .toLowerCase()
+                    )
+                    .filter(Boolean)
+            );
+            if (generation === isolatedListGeneration) {
+                isolatedListCache = { ids, fetchedAt: Date.now() };
+            }
+            return ids;
+        })
+        .catch(() => {
+            // fail-closed: 失败不缓存, 下次调用重试; 期间调用方按不可知处理
+            return null;
+        })
+        .finally(() => {
+            if (isolatedListPending === request) {
+                isolatedListPending = null;
+            }
+        });
+    isolatedListPending = request;
+    return isolatedListPending;
+}
+
+/**
+ * 判断隔离名单是否可用且包含该用户.
+ *
+ * @param {string} userId
+ * @param {Set<string> | null} isolatedIds Null 表示名单不可知 (视为不排除, 由调用方决定兜底)
+ * @returns {boolean}
+ */
+export function isUserIsolated(userId, isolatedIds) {
+    if (!isolatedIds || !userId) {
+        return false;
+    }
+    return isolatedIds.has(String(userId).trim().toLowerCase());
+}
+
+/** 清除隔离名单缓存 (授权变更/登出时调用). */
+export function clearIsolatedUserCache() {
+    isolatedListGeneration++;
+    isolatedListCache = null;
+    isolatedListPending = null;
+}
 
 /**
  * Unknown/checking licenses are allowed to attempt a request. Empty keys and
@@ -46,7 +119,7 @@ export function shouldLoadCloudMutualFallback(options) {
  * API contract: user.first_seen/last_seen are full-table aggregates and are
  * independent of the history limit. History timestamps are only fallbacks.
  *
- * @param {{ user?: object | null; history?: object[] } | null | undefined} payload
+ * @param {{ user?: object | null; history?: object[]; count?: number; total?: number } | null | undefined} payload
  * @returns {CloudObservationSummary | null}
  */
 export function buildCloudObservationSummary(payload) {
@@ -62,9 +135,14 @@ export function buildCloudObservationSummary(payload) {
     }
     const lastLocation = String(latestHistory?.location || '');
     const lastWorldId = String(latestHistory?.world_id || '');
+    const rawCount =
+        payload?.user?.observation_count ?? payload?.user?.observationCount ?? payload?.count ?? payload?.total;
+    const hasCount = rawCount !== undefined && rawCount !== null && rawCount !== '';
+    const count = Number(rawCount);
     return {
         firstSeen,
         lastSeen,
+        ...(hasCount && Number.isFinite(count) && count >= 0 ? { count } : {}),
         ...(lastLocation ? { lastLocation } : {}),
         ...(lastWorldId ? { lastWorldId } : {})
     };
@@ -144,35 +222,43 @@ export function getCloudObservationSummary(userId) {
     if (!id) {
         return Promise.resolve(null);
     }
-    const cached = observationCache.get(id);
-    if (cached && Date.now() - cached.fetchedAt < CLOUD_OBSERVATION_TTL_MS) {
-        observationCache.delete(id);
-        observationCache.set(id, cached);
-        return Promise.resolve(cached.summary);
-    }
-    observationCache.delete(id);
-    const pending = pendingObservations.get(id);
-    if (pending) {
-        return pending;
-    }
-    const request = getUserHistory(id, 1)
-        .then((payload) => {
-            const summary = buildCloudObservationSummary(payload);
-            cacheObservation(id, summary);
-            return summary;
-        })
-        .catch(() => null);
-    pendingObservations.set(id, request);
-    request.finally(() => {
-        if (pendingObservations.get(id) === request) {
-            pendingObservations.delete(id);
+    // 先查隔离名单: 隔离玩家的历史缓存也必须在本次展示前失效.
+    return getIsolatedUserIds().then((isolatedIds) => {
+        if (isolatedIds === null || isUserIsolated(id, isolatedIds)) {
+            observationCache.delete(id);
+            return null;
         }
+        const cached = observationCache.get(id);
+        if (cached && Date.now() - cached.fetchedAt < CLOUD_OBSERVATION_TTL_MS) {
+            observationCache.delete(id);
+            observationCache.set(id, cached);
+            return cached.summary;
+        }
+        observationCache.delete(id);
+        const pending = pendingObservations.get(id);
+        if (pending) {
+            return pending;
+        }
+        const request = getUserHistory(id, 1)
+            .then((payload) => {
+                const summary = buildCloudObservationSummary(payload);
+                cacheObservation(id, summary);
+                return summary;
+            })
+            .catch(() => null);
+        pendingObservations.set(id, request);
+        request.finally(() => {
+            if (pendingObservations.get(id) === request) {
+                pendingObservations.delete(id);
+            }
+        });
+        return request;
     });
-    return request;
 }
 
 /** Clears module state between explicit test scenarios. */
 export function clearCloudObservationCache() {
     observationCache.clear();
     pendingObservations.clear();
+    clearIsolatedUserCache();
 }

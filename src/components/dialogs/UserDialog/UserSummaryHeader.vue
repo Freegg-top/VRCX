@@ -188,12 +188,18 @@
                 <TooltipWrapper
                     v-if="userDialog.isFriend && userDialog.friend"
                     side="top"
-                    :content="t('dialog.user.tags.friend_number')">
+                    :content="
+                        t(
+                            friendNumberRemap
+                                ? 'view.friend_list.friend_number_mode_remapped'
+                                : 'view.friend_list.friend_number_mode_official'
+                        )
+                    ">
                     <Badge
                         variant="outline"
                         class="h-5 px-1.5 text-[11px] leading-none text-amber-400 border-amber-400!">
                         <UserPlus class="h-2.5 w-2.5" />
-                        {{ userDialog.ref.$friendNumber ? userDialog.ref.$friendNumber : '' }}
+                        {{ displayedFriendNumber || '' }}
                     </Badge>
                 </TooltipWrapper>
                 <TooltipWrapper
@@ -531,7 +537,7 @@
     } from '../../../shared/utils';
     import { useUserDisplay } from '../../../composables/useUserDisplay';
     import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
-    import { useGalleryStore, useUserStore } from '../../../stores';
+    import { useFriendStore, useGalleryStore, useUserStore } from '../../../stores';
     import { Badge } from '../../ui/badge';
     import { Checkbox } from '../../ui/checkbox';
     import IconFrame from '../../IconFrame.vue';
@@ -568,6 +574,10 @@
     const { t } = useI18n();
 
     const { userDialog, currentUser, currentUserClientConfig } = storeToRefs(useUserStore());
+    const friendStore = useFriendStore();
+    const { friendNumberRemap } = storeToRefs(friendStore);
+    const { getFriendNumber } = friendStore;
+    const displayedFriendNumber = computed(() => getFriendNumber(userDialog.value.id));
     const {
         toggleSharedConnectionsOptOut,
         toggleDiscordFriendsOptOut,

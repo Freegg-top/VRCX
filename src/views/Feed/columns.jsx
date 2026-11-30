@@ -3,7 +3,7 @@ import Location from '../../components/Location.vue';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
-import { ArrowDown, ArrowRight, ArrowUpDown, ChevronDown, ChevronRight } from 'lucide-vue-next';
+import { ArrowDown, ArrowRight, ArrowUpDown, ChevronDown, ChevronRight, Eye } from 'lucide-vue-next';
 import {
     formatDateFilter,
     getFaviconUrl,
@@ -13,7 +13,7 @@ import {
     timeToText
 } from '../../shared/utils';
 import { i18n } from '../../plugins/i18n';
-import { useGalleryStore, useFriendStore, useUserStore } from '../../stores';
+import { useGalleryStore, useFriendStore, useUserStore, useWatchedStore } from '../../stores';
 import { showUserDialog } from '../../coordinators/userCoordinator';
 import { showGroupDialog } from '../../coordinators/groupCoordinator';
 import UserContextMenu from '../../components/UserContextMenu.vue';
@@ -21,6 +21,7 @@ import UserContextMenu from '../../components/UserContextMenu.vue';
 const { t } = i18n.global;
 let friendStore;
 let userStore;
+let watchedStore;
 
 const getFriendStore = () => {
     if (!friendStore) {
@@ -36,10 +37,18 @@ const getUserStore = () => {
     return userStore;
 };
 
+const getWatchedStore = () => {
+    if (!watchedStore) {
+        watchedStore = useWatchedStore();
+    }
+    return watchedStore;
+};
+
 const MUTUAL_TYPES = new Set(['MutualFriendshipEnd', 'MutualFriendshipStart', 'MutualOptOut']);
 
 /**
  * 按 userId 从 cachedUsers 解析显示名, 无缓存时回退为 id
+ *
  * @param {string} userId
  * @returns {string}
  */
@@ -290,11 +299,7 @@ export const columns = [
                 const nameA = resolveDisplayName(idA);
                 const friend = getFriendStore().friends.get(idA);
                 return (
-                    <UserContextMenu
-                        userId={idA}
-                        state={friend?.state ?? ''}
-                        location={friend?.ref?.location ?? ''}
-                    >
+                    <UserContextMenu userId={idA} state={friend?.state ?? ''} location={friend?.ref?.location ?? ''}>
                         <span class="cursor-pointer pr-2.5" onClick={() => showUserDialog(idA)}>
                             {nameA}
                         </span>
@@ -302,16 +307,28 @@ export const columns = [
                 );
             }
             const friend = getFriendStore().friends.get(original.userId);
+            const isWatchedNonFriend = !friend && getWatchedStore().watchedUsers.has(original.userId);
             return (
-                <UserContextMenu
-                    userId={original.userId}
-                    state={friend?.state ?? ''}
-                    location={friend?.ref?.location ?? ''}
-                >
-                    <span class="cursor-pointer pr-2.5" onClick={() => showUserDialog(original.userId)}>
-                        {original.displayName}
-                    </span>
-                </UserContextMenu>
+                <span class="inline-flex items-center gap-1.5">
+                    <UserContextMenu
+                        userId={original.userId}
+                        state={friend?.state ?? ''}
+                        location={friend?.ref?.location ?? ''}
+                    >
+                        <span class="cursor-pointer pr-2.5" onClick={() => showUserDialog(original.userId)}>
+                            {original.displayName}
+                        </span>
+                    </UserContextMenu>
+                    {isWatchedNonFriend ? (
+                        <Badge
+                            variant="outline"
+                            class="gap-0.5 px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
+                        >
+                            <Eye strokeWidth={1.7} aria-hidden="true" />
+                            {t('view.feed.watched_badge')}
+                        </Badge>
+                    ) : null}
+                </span>
             );
         }
     },
@@ -412,7 +429,8 @@ export const columns = [
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     showGroupDialog(original.groupId);
-                                }}>
+                                }}
+                            >
                                 {original.groupName}
                             </span>
                         ) : (
@@ -425,7 +443,8 @@ export const columns = [
             if (MUTUAL_TYPES.has(type)) {
                 // 共同好友事件: detail 列展示 "与 B 不再是好友" 等, B 可点击
                 // (MutualOptOut 的 B 可能为空或与 A 相同, 只展示后缀)
-                const showB = type !== 'MutualOptOut' && !!original.friendIdB && original.friendIdB !== original.friendIdA;
+                const showB =
+                    type !== 'MutualOptOut' && !!original.friendIdB && original.friendIdB !== original.friendIdA;
                 const predicateKey =
                     type === 'MutualFriendshipEnd'
                         ? 'view.feed.mutual_friendship_end_predicate'
@@ -442,7 +461,8 @@ export const columns = [
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         showUserDialog(original.friendIdB);
-                                    }}>
+                                    }}
+                                >
                                     {resolveDisplayName(original.friendIdB)}
                                 </span>
                             </>

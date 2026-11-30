@@ -1,8 +1,14 @@
-## VRCX DLCX 2026.11.23-dlc.12
+## VRCX DLCX 2026.11.26-dlc.1
 
-### DLCX customization
+### 2026.11.26-dlc.1
 
-- Added the guided first-run introduction and optional data-sharing explanation.
-- Grouped friend network, avatar, world, activity, and group tools under DLC in the sidebar.
-- Improved cloud observation details and local changelog reliability.
-- Included DLCX customization, localization, and stability improvements.
+- DLC 侧栏分组：好友的好友、好友的模型、好友的世界、好友活动记录、群组中的好友、关注名单收拢为可折叠分组
+- 新增首次使用向导（六步，可跳过；设置→DLCX 里可随时重看）
+- 关注名单改为独立页面：云端名单管理、头像自动加载（持久缓存秒显）、用户卡、云端观测摘要与可展开历史轨迹、分页
+- DLCX 设置页精简：移除「本地关注自动推送」与「SSE 人口数据流」；观测历史/关注提醒/黑名单提醒保留
+- DLCX 数据服务网页控制台（freegg.top/dlcx）：实时人口、世界排行、API Token；世界/玩家卡可直接「加入」实例
+- 玩家资料卡与群组详情链接可见化（可点击 URL 条目）；favicon 改站点自身（国内可加载）
+- 好友的模型：已删除模型标记；好友活动记录：世界轨迹时间线（封面+房间详情）
+- 修复：模型 A→A 假动态、右侧栏自机世界不同步、设置下拉误点、DLC 文件夹名、更新日志读取、个性装扮等多项问题
+- 更新源双选：本站源（国内直连约 5 分钟）/ GitHub 源（需代理约 2 分钟）
+- 程序信息链接指向 freegg.top；Oversee 字样全面更名为 DLCX

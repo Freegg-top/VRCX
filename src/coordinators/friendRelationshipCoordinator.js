@@ -145,6 +145,7 @@ export function addFriendship(id) {
                     friendNumber: ref.$friendNumber
                 };
                 friendLogTable.value.data.push(friendLogHistory);
+                friendStore.setFriendAddedAt(id, friendLogHistory.created_at);
                 database.addFriendLogHistory(friendLogHistory);
                 notificationStore.queueFriendLogNoty(friendLogHistory);
                 sharedFeedStore.addEntry(friendLogHistory);

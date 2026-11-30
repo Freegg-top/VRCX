@@ -43,6 +43,11 @@ export const useAuthStore = defineStore('Auth', () => {
     const { t } = useI18n();
     const autoLoginAttempts = ref(new Set());
 
+    // Startup auto-login retry state (see scheduleCurrentUserRetry below).
+    const MAX_CURRENT_USER_RETRIES = 5;
+    let currentUserRetryCount = 0;
+    let currentUserRetryTimer = null;
+
     const loginForm = ref({
         loading: false,
         username: '',
@@ -181,6 +186,37 @@ export const useAuthStore = defineStore('Auth', () => {
      *
      * @returns {Promise<void>}
      */
+    /**
+     * Schedules a retry of the startup auto-login flow.
+     *
+     * The updateLoop only ticks while watchState.isLoggedIn is true, so
+     * setNextCurrentUserRefresh(60) alone never fires when the initial
+     * getCurrentUser() failed and the user is still logged out. This timer
+     * re-runs the flow directly until login completes (bounded attempts).
+     */
+    function scheduleCurrentUserRetry() {
+        if (watchState.isLoggedIn || currentUserRetryCount >= MAX_CURRENT_USER_RETRIES) {
+            return;
+        }
+        currentUserRetryCount++;
+        if (currentUserRetryTimer !== null) {
+            workerTimers.clearTimeout(currentUserRetryTimer);
+        }
+        currentUserRetryTimer = workerTimers.setTimeout(async () => {
+            currentUserRetryTimer = null;
+            if (watchState.isLoggedIn) {
+                return;
+            }
+            try {
+                await authRequest.getConfig();
+                await getCurrentUser();
+            } catch (err) {
+                console.error(err);
+                scheduleCurrentUserRetry();
+            }
+        }, 60_000);
+    }
+
     async function autoLoginAfterMounted() {
         const canAutoLogin = await vrcxStore.waitForDatabaseInit();
         if (!canAutoLogin) {
@@ -203,12 +239,11 @@ export const useAuthStore = defineStore('Auth', () => {
             loginForm.value.loading = true;
             try {
                 await authRequest.getConfig();
-                try {
-                    await getCurrentUser();
-                } catch (err) {
-                    updateLoopStore.setNextCurrentUserRefresh(60); // 1min
-                    console.error(err);
-                }
+                await getCurrentUser();
+            } catch (err) {
+                updateLoopStore.setNextCurrentUserRefresh(60); // 1min
+                console.error(err);
+                scheduleCurrentUserRetry();
             } finally {
                 loginForm.value.loading = false;
             }

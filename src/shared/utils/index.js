@@ -11,6 +11,7 @@ export * from './compare';
 export * from './csv';
 export * from './fileUtils';
 export * from './friend';
+export * from './friendNumber';
 export * from './group';
 export * from './horizontalScroll';
 export * from './instance';

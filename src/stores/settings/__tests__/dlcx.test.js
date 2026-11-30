@@ -79,6 +79,11 @@ describe('dlcx settings store', () => {
         store.setEnableBlockAlerts();
         expect(store.enableBlockAlerts).toBe(false);
         expect(configMock.setBool).toHaveBeenCalledWith('VRCX_oversee_enableBlockAlerts', false);
+
+        expect(store.discoveryEnabled).toBe(false);
+        store.setDiscoveryEnabled();
+        expect(store.discoveryEnabled).toBe(true);
+        expect(configMock.setBool).toHaveBeenCalledWith('VRCX_oversee_discoveryEnabled', true);
     });
 
     test('setApiBase falls back to default endpoint when blank', async () => {

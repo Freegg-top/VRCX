@@ -7,7 +7,8 @@ export const DLC_NAV_KEYS = [
     'friend-worlds',
     'charts-friend-activity',
     'friend-groups',
-    'watched-users'
+    'watched-users',
+    'cloud-lookup'
 ];
 
 export function createBaseDefaultNavLayout(t) {

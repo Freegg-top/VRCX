@@ -13,6 +13,18 @@ import { useWatchedStore } from '../stores/watched';
 import { useWorldStore } from '../stores/world';
 
 /**
+ * VRChat 同一张模型图在用户接口与资料接口会返回不同尺寸后缀
+ * （…/file_x/1/128 与 …/file_x/1/256）。diff 对比前先按 file ID 归一化，
+ * 避免同图不同串被判成换模（A→A 假动态）。
+ * @param {string} url 头像/横幅图 URL
+ * @returns {string} 归一化后的对比键
+ */
+function avatarImageKey(url) {
+    const match = String(url).match(/file_[0-9a-f-]+/i);
+    return match ? match[0] : String(url);
+}
+
+/**
  * Handles user diff events and applies cross-store side effects.
  *
  * @param {object} ref Updated user reference.
@@ -155,7 +167,8 @@ export async function runHandleUserUpdateFlow(ref, props, { now = Date.now, nowI
         ref.bannerType === 'avatarBanner' &&
         props.bannerUrl &&
         props.bannerUrl[0] &&
-        props.bannerUrl[0] !== props.bannerUrl[1]
+        props.bannerUrl[1] &&
+        avatarImageKey(props.bannerUrl[0]) !== avatarImageKey(props.bannerUrl[1])
     ) {
         const currentBannerUrl = props.bannerUrl[0];
         const previousBannerUrl = props.bannerUrl[1];
@@ -201,7 +214,12 @@ export async function runHandleUserUpdateFlow(ref, props, { now = Date.now, nowI
                 feedStore.addFeedEntry(persistedFeed);
             }
         }
-    } else if (props.iconUrl && props.iconUrl[0] && props.iconUrl[0] !== props.iconUrl[1]) {
+    } else if (
+        props.iconUrl &&
+        props.iconUrl[0] &&
+        props.iconUrl[1] &&
+        avatarImageKey(props.iconUrl[0]) !== avatarImageKey(props.iconUrl[1])
+    ) {
         const currentIconUrl = props.iconUrl[0];
         const previousIconUrl = props.iconUrl[1];
         let avatarInfo = {

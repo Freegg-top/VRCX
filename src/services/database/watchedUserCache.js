@@ -51,6 +51,15 @@ const watchedUserCache = {
             }
         );
         return updatedAt;
+    },
+
+    async clearWatchedUserBasicTrust() {
+        if (!dbVars.userPrefix) {
+            return;
+        }
+        await sqliteService.executeNonQuery(
+            `UPDATE ${dbVars.userPrefix}_watched_user_cache SET trust = '' WHERE trust = 'system_trust_basic'`
+        );
     }
 };
 

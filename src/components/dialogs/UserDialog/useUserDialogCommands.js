@@ -10,10 +10,7 @@ import {
 import { copyToClipboard, parseLocation } from '../../../shared/utils';
 import { database } from '../../../services/database';
 import { recordRecentAction } from '../../../composables/useRecentActions';
-import {
-    addWatchedUser,
-    removeWatchedUser
-} from '../../../coordinators/watchedCoordinator';
+import { addWatchedUser, removeWatchedUser } from '../../../coordinators/watchedCoordinator';
 
 /**
  * Composable for UserDialog command dispatch.
@@ -365,9 +362,13 @@ export function useUserDialogCommands(
             },
             'Edit Note Memo': 'showEditNoteAndMemoDialog',
             'Watch User': () => {
-                addWatchedUser(D().id, D().ref.displayName).then(() => {
-                    toast(t('dialog.user.actions.watch_added'));
-                });
+                addWatchedUser(D().id, D().ref.displayName)
+                    .then(() => {
+                        toast(t('dialog.user.actions.watch_added'));
+                    })
+                    .catch(() => {
+                        // 本地关注：失败静默（原隔离/网络错误提示已随隔离拦截一并移除）
+                    });
             },
             'Unwatch User': () => {
                 removeWatchedUser(D().id);

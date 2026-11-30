@@ -67,6 +67,21 @@
                                 @change="friendsListSearchChange" />
                         </div>
                         <div class="flex items-center">
+                            <div class="flex items-center mr-2">
+                                <span class="name mr-2 text-xs">
+                                    {{
+                                        t(
+                                            friendNumberRemap
+                                                ? 'view.friend_list.friend_number_label_remapped'
+                                                : 'view.friend_list.friend_number_label_official'
+                                        )
+                                    }}
+                                </span>
+                                <Switch
+                                    :model-value="friendNumberRemap"
+                                    :ariaLabel="t('view.friend_list.friend_number_toggle')"
+                                    @update:modelValue="setFriendNumberRemap" />
+                            </div>
                             <div v-if="friendsListBulkUnfriendMode" class="inline-block mr-2">
                                 <Button variant="outline" @click="showBulkUnfriendSelectionConfirm">
                                     {{ t('view.friend_list.bulk_unfriend_selection') }}
@@ -176,9 +191,11 @@
 
     const emit = defineEmits(['lookup-user']);
 
-    const { friends, allFavoriteFriendIds } = storeToRefs(useFriendStore());
+    const friendStore = useFriendStore();
+    const { friends, allFavoriteFriendIds, friendNumberRemap } = storeToRefs(friendStore);
     const modalStore = useModalStore();
-    const { getAllUserStats, getAllUserMutualCount, getAllUserMutualOptedOut } = useFriendStore();
+    const { getAllUserStats, getAllUserMutualCount, getAllUserMutualOptedOut, getFriendNumber, setFriendNumberRemap } =
+        friendStore;
     const chartsStore = useChartsStore();
     const isMutualFetching = computed(() => chartsStore.mutualGraphStatus.isFetching);
     const isMutualOptOut = computed(() => Boolean(useUserStore().currentUser?.hasSharedConnectionsOptOut));
@@ -222,7 +239,8 @@
             onToggleFriendSelection: toggleFriendSelection,
             onConfirmDeleteFriend: confirmDeleteFriend,
             userImage,
-            friendProfiles
+            friendProfiles,
+            getFriendNumber
         })
     );
 
@@ -267,6 +285,17 @@
             }));
         },
         { immediate: true }
+    );
+
+    watch(
+        friendNumberRemap,
+        () => {
+            // Sorted row models retain their row/cell objects when only external
+            // numbering state changes. A new data snapshot rebuilds both the
+            // displayed numbers and the active sort using the selected mode.
+            friendsListDisplayData.value = [...friendsListDisplayData.value];
+        },
+        { flush: 'sync' }
     );
 
     watch(

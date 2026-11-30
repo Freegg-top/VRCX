@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-    getUserHistory: vi.fn()
+    getUserHistory: vi.fn(),
+    getIsolatedUsers: vi.fn()
 }));
 
 vi.mock('../dlcxApi', () => ({
-    getUserHistory: mocks.getUserHistory
+    getUserHistory: mocks.getUserHistory,
+    getIsolatedUsers: mocks.getIsolatedUsers
 }));
 
 import {
@@ -98,29 +100,17 @@ describe('dlcxUserCardData.buildCloudObservationSummary', () => {
         });
     });
 
-    test('keeps the newest observed location alongside the aggregate timestamps', () => {
+    test('includes an observation count when the API provides one', () => {
         expect(
             buildCloudObservationSummary({
-                user: { first_seen: '2026-01-01', last_seen: '2026-11-21' },
-                history: [
-                    {
-                        at: '2026-11-21T00:00:00.000Z',
-                        location: 'wrld_new:123',
-                        world_id: 'wrld_new'
-                    },
-                    {
-                        at: '2026-11-20T00:00:00.000Z',
-                        location: 'wrld_old:456',
-                        world_id: 'wrld_old'
-                    }
-                ]
+                user: {
+                    first_seen: '2026-01-01',
+                    last_seen: '2026-11-21',
+                    observation_count: 12
+                },
+                history: []
             })
-        ).toEqual({
-            firstSeen: '2026-01-01',
-            lastSeen: '2026-11-21',
-            lastLocation: 'wrld_new:123',
-            lastWorldId: 'wrld_new'
-        });
+        ).toMatchObject({ count: 12, lastSeen: '2026-11-21' });
     });
 });
 
@@ -129,6 +119,7 @@ describe('dlcxUserCardData.getCloudObservationSummary', () => {
         vi.useRealTimers();
         clearCloudObservationCache();
         mocks.getUserHistory.mockReset();
+        mocks.getIsolatedUsers.mockReset().mockResolvedValue({ user_ids: [] });
     });
 
     test('caches successful summaries for the TTL and caps the cache at 50 users', async () => {
@@ -155,25 +146,33 @@ describe('dlcxUserCardData.getCloudObservationSummary', () => {
         expect(mocks.getUserHistory).toHaveBeenCalledTimes(53);
     });
 
-    test('returns null silently after failures and shares in-flight requests', async () => {
-        mocks.getUserHistory.mockRejectedValueOnce(new Error('network'));
+    test('hides isolated users and fails closed when the isolation list is unavailable', async () => {
+        mocks.getIsolatedUsers.mockResolvedValue({ user_ids: ['usr_a'] });
         await expect(getCloudObservationSummary('usr_a')).resolves.toBeNull();
-        mocks.getUserHistory.mockResolvedValueOnce({ user: null, history: [] });
-        await getCloudObservationSummary('usr_a');
+        expect(mocks.getUserHistory).not.toHaveBeenCalled();
 
-        let resolveRequest;
-        mocks.getUserHistory.mockImplementation(
-            () =>
-                new Promise((resolve) => {
-                    resolveRequest = resolve;
-                })
-        );
-        const first = getCloudObservationSummary('usr_b');
-        const second = getCloudObservationSummary('usr_b');
-        expect(first).toBe(second);
-        resolveRequest({ user: { first_seen: '2026-01-01', last_seen: '2026-01-02' }, history: [] });
-        await first;
-        expect(mocks.getUserHistory).toHaveBeenCalledTimes(3);
+        clearCloudObservationCache();
+        mocks.getIsolatedUsers.mockRejectedValueOnce(new Error('offline'));
+        await expect(getCloudObservationSummary('usr_b')).resolves.toBeNull();
+        expect(mocks.getUserHistory).not.toHaveBeenCalled();
+    });
+
+    test('caches the isolation list for five minutes and clears it with observation data', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_800_000_000_000);
+        mocks.getUserHistory.mockResolvedValue({ user: null, history: [] });
+
+        await getCloudObservationSummary('usr_a');
+        await getCloudObservationSummary('usr_b');
+        expect(mocks.getIsolatedUsers).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(1_800_000_000_000 + 5 * 60 * 1000 + 1);
+        await getCloudObservationSummary('usr_a');
+        expect(mocks.getIsolatedUsers).toHaveBeenCalledTimes(2);
+
+        clearCloudObservationCache();
+        await getCloudObservationSummary('usr_a');
+        expect(mocks.getIsolatedUsers).toHaveBeenCalledTimes(3);
     });
 });
 

@@ -7,6 +7,7 @@ vi.mock('../../services/database', () => ({
         addNotificationToDatabase: vi.fn(),
         addNotificationV2ToDatabase: vi.fn(),
         updateNotificationExpired: vi.fn(),
+        seenNotification: vi.fn(),
         seenNotificationV2: vi.fn()
     },
     dbVars: {
@@ -63,11 +64,12 @@ vi.mock('../../services/config', () => ({
         remove: vi.fn(() => Promise.resolve())
     }
 }));
+const uiStoreMock = vi.hoisted(() => ({
+    notifyMenu: vi.fn(),
+    removeNotify: vi.fn()
+}));
 vi.mock('../ui', () => ({
-    useUiStore: () => ({
-        notifyMenu: vi.fn(),
-        removeNotify: vi.fn()
-    })
+    useUiStore: () => uiStoreMock
 }));
 import { ref } from 'vue';
 vi.mock('vue-router', () => ({
@@ -229,5 +231,59 @@ describe('notification store - auto decline friend requests', () => {
 
         expect(database.getJoinCount).not.toHaveBeenCalled();
         expect(notificationRequest.hideNotification).not.toHaveBeenCalled();
+    });
+
+    it('persists seen v1 notifications to the v1 table', () => {
+        notificationStore.notificationTable.data.push({ id: 'not_v1', version: 1 });
+
+        notificationStore.handleNotificationSee('not_v1');
+
+        expect(database.seenNotification).toHaveBeenCalledWith('not_v1');
+        expect(database.seenNotificationV2).not.toHaveBeenCalled();
+    });
+
+    it('persists seen v2 notifications to the v2 table', () => {
+        notificationStore.notificationTable.data.push({ id: 'not_v2', version: 2 });
+
+        notificationStore.handleNotificationSee('not_v2');
+
+        expect(database.seenNotificationV2).toHaveBeenCalledWith('not_v2');
+        expect(database.seenNotification).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['v1', 'handleNotification'],
+        ['v2', 'handleNotificationV2']
+    ])('does not mark excluded %s friend requests as unseen', (_version, handler) => {
+        notificationStore[handler]({
+            json: {
+                id: 'not_friend_request',
+                type: 'friendRequest',
+                senderUserId: 'usr_test',
+                seen: false
+            },
+            params: { notificationId: 'not_friend_request' }
+        });
+
+        expect(notificationStore.unseenNotifications).not.toContain('not_friend_request');
+    });
+
+    it.each([
+        ['v1', 'handleNotification'],
+        ['v2', 'handleNotificationV2']
+    ])('does not notify the menu while initial %s notifications are loading', (_version, handler) => {
+        notificationStore.isNotificationsLoading = true;
+
+        notificationStore[handler]({
+            json: {
+                id: 'not_initial',
+                type: 'invite',
+                senderUserId: 'usr_test',
+                seen: false
+            },
+            params: { notificationId: 'not_initial' }
+        });
+
+        expect(uiStoreMock.notifyMenu).not.toHaveBeenCalled();
     });
 });

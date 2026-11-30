@@ -341,14 +341,16 @@
                                     }}</span>
                                 </div>
                             </TooltipWrapper>
-                            <div v-if="cloudObservationText" class="flex justify-between items-start gap-2 text-xs">
-                                <span class="text-muted-foreground shrink-0">{{
-                                    t('dialog.user.info.cloud_observation')
-                                }}</span>
-                                <span class="text-right text-muted-foreground">
-                                    {{ cloudObservationText }}
-                                </span>
-                            </div>
+                            <TooltipWrapper side="right" :content="cloudObservationTooltip || t('dialog.user.info.cloud_observation_none')">
+                                <div class="flex justify-between items-start gap-2 text-xs">
+                                    <span class="text-muted-foreground shrink-0">{{
+                                        t('dialog.user.info.cloud_observation')
+                                    }}</span>
+                                    <span class="text-right text-muted-foreground">
+                                        {{ cloudObservationText }}
+                                    </span>
+                                </div>
+                            </TooltipWrapper>
                             <TooltipWrapper side="right" :content="t('dialog.user.info.open_previous_instance')">
                                 <div
                                     class="flex justify-between items-start gap-2 text-xs cursor-pointer hover:text-foreground"
@@ -594,9 +596,19 @@
     const cloudObservationText = computed(() => {
         const summary = cloudObservationSummary.value;
         if (!summary?.lastSeen) {
-            return '';
+            return '—';
         }
         return t('dialog.user.info.cloud_observation_last', { last: timeAgo(summary.lastSeen) });
+    });
+    const cloudObservationTooltip = computed(() => {
+        const summary = cloudObservationSummary.value;
+        if (!summary?.lastSeen) {
+            return '';
+        }
+        const params = { last: timeAgo(summary.lastSeen) };
+        return Number.isFinite(summary.count)
+            ? t('dialog.user.info.cloud_observation_tooltip', { ...params, count: summary.count })
+            : t('dialog.user.info.cloud_observation_tooltip_last', params);
     });
 
     watch(

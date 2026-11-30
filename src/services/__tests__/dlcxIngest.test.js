@@ -4,6 +4,7 @@ import { nextTick, reactive } from 'vue';
 import {
     buildIngestPayload,
     buildSnapshot,
+    buildWorldDiscoveryPayload,
     getIngestRetryDelay,
     INGEST_HEARTBEAT_MS,
     INGEST_POLL_INTERVAL_MS,
@@ -165,6 +166,25 @@ describe('dlcxIngest snapshots and pure helpers', () => {
                 users: []
             })
         ).toBeNull();
+    });
+
+    test('builds an anonymous world payload from private locations without instance or user data', () => {
+        const worldId = 'wrld_12345678-1234-abcd-9876-1234567890ab';
+        const privateLocation = `${worldId}:42~private(usr_secret)~region(us)`;
+        expect(buildWorldDiscoveryPayload(privateLocation)).toEqual({ worlds: [worldId] });
+        expect(buildWorldDiscoveryPayload(`${worldId}:42~friends(usr_friend)`)).toEqual({ worlds: [worldId] });
+    });
+
+    test.each([
+        'offline',
+        'wrld_12345678:42',
+        'wrld_12345678-1234-abcd-9876-1234567890a',
+        'wrld_12345678-1234-abcd-9876-1234567890ab-extra:42',
+        'WRLD_12345678-1234-abcd-9876-1234567890ab:42',
+        '',
+        null
+    ])('rejects an invalid world discovery location %s', (location) => {
+        expect(buildWorldDiscoveryPayload(location)).toBeNull();
     });
 
     test('caps the retry sequence at 120 seconds and applies bounded jitter', () => {
@@ -356,5 +376,141 @@ describe('dlcxIngest snapshot polling state machine', () => {
         expect(mocks.execute).toHaveBeenCalledTimes(3);
         await vi.advanceTimersByTimeAsync(INGEST_POLL_INTERVAL_MS);
         expect(mocks.execute).toHaveBeenCalledTimes(3);
+    });
+});
+
+describe('anonymous world discovery', () => {
+    const WORLD_ID_1 = 'wrld_12345678-1234-abcd-9876-1234567890ab';
+    const WORLD_ID_2 = 'wrld_abcdef12-3456-7890-abcd-ef1234567890';
+    const PRIVATE_LOCATION_1 = `${WORLD_ID_1}:42~private(usr_secret)~region(us)`;
+    const PRIVATE_LOCATION_2 = `${WORLD_ID_2}:73~friends(usr_friend)~region(jp)`;
+
+    beforeEach(async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_800_000_000_000);
+        mocks.execute.mockReset().mockResolvedValue({ status: 202, data: '' });
+        mocks.watch.isLoggedIn = true;
+        mocks.settings.ingestEnabled = false;
+        mocks.settings.discoveryEnabled = false;
+        mocks.settings.licenseKey = 'license-test';
+        mocks.settings.apiBase = 'https://api.example.test';
+        mocks.locationStore.lastLocation.location = 'offline';
+        mocks.locationStore.lastLocation.playerList = new Map();
+        mocks.ready = Promise.resolve();
+        initDLCXIngest();
+        await flushInitialization();
+    });
+
+    afterEach(() => {
+        resetDLCXIngestForTests();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    async function enableDiscovery(location = PRIVATE_LOCATION_1) {
+        mocks.locationStore.lastLocation.location = location;
+        mocks.settings.discoveryEnabled = true;
+        await nextTick();
+    }
+
+    test('default-off discovery makes zero requests even with a valid current world', async () => {
+        changeLocation(PRIVATE_LOCATION_1);
+        await vi.advanceTimersByTimeAsync(INGEST_HEARTBEAT_MS * 2);
+        expect(mocks.execute).not.toHaveBeenCalled();
+    });
+
+    test('enabling sends only the world ID for a private instance', async () => {
+        await enableDiscovery();
+        expect(mocks.execute).toHaveBeenCalledTimes(1);
+        const [request] = mocks.execute.mock.calls[0];
+        expect(request).toMatchObject({
+            url: 'https://api.example.test/v1/ingest/world',
+            method: 'POST',
+            headers: {
+                Authorization: 'Bearer license-test',
+                'Content-Type': 'application/json'
+            }
+        });
+        const payload = JSON.parse(request.body);
+        expect(payload).toEqual({ worlds: [WORLD_ID_1] });
+        expect(Object.keys(payload)).toEqual(['worlds']);
+        expect(request.body).not.toContain('location');
+        expect(request.body).not.toContain('reporter');
+        expect(request.body).not.toContain('usr_secret');
+        expect(request.body).not.toContain('private');
+    });
+
+    test('enabling and room changes report immediately, with 60s polling and a 5 minute unchanged-world heartbeat', async () => {
+        await enableDiscovery();
+        changeLocation(PRIVATE_LOCATION_2);
+        expect(mocks.execute).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(mocks.execute.mock.calls[1][0].body)).toEqual({ worlds: [WORLD_ID_2] });
+
+        await vi.advanceTimersByTimeAsync(INGEST_POLL_INTERVAL_MS);
+        expect(mocks.execute).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(INGEST_HEARTBEAT_MS - INGEST_POLL_INTERVAL_MS);
+        expect(mocks.execute).toHaveBeenCalledTimes(3);
+        expect(JSON.parse(mocks.execute.mock.calls[2][0].body)).toEqual({ worlds: [WORLD_ID_2] });
+    });
+
+    test.each([401, 403])('%i silently stops this cycle and credential changes permit retries', async (status) => {
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+        mocks.execute.mockResolvedValueOnce({ status, data: '' });
+        await enableDiscovery();
+        await flushInitialization();
+        await vi.advanceTimersByTimeAsync(INGEST_HEARTBEAT_MS * 2);
+        expect(mocks.execute).toHaveBeenCalledTimes(1);
+        expect(debug).not.toHaveBeenCalled();
+
+        mocks.settings.apiBase = 'https://new-api.example.test';
+        await nextTick();
+        expect(mocks.execute).toHaveBeenCalledTimes(2);
+        expect(mocks.execute.mock.calls[1][0].url).toBe('https://new-api.example.test/v1/ingest/world');
+
+        mocks.settings.licenseKey = 'new-license';
+        await nextTick();
+        expect(mocks.execute).toHaveBeenCalledTimes(3);
+        expect(mocks.execute.mock.calls[2][0].headers.Authorization).toBe('Bearer new-license');
+    });
+
+    test('a room change during an in-flight request is coalesced into one follow-up request', async () => {
+        let resolveRequest;
+        mocks.execute.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveRequest = resolve;
+                })
+        );
+        await enableDiscovery();
+        changeLocation(PRIVATE_LOCATION_2);
+        expect(mocks.execute).toHaveBeenCalledTimes(1);
+
+        resolveRequest({ status: 202, data: '' });
+        await flushInitialization();
+        expect(mocks.execute).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(mocks.execute.mock.calls[1][0].body)).toEqual({ worlds: [WORLD_ID_2] });
+    });
+
+    test.each(['logout', 'disable'])('%s clears timers and ignores an in-flight result', async (cleanup) => {
+        let resolveRequest;
+        mocks.execute.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveRequest = resolve;
+                })
+        );
+        await enableDiscovery();
+        expect(mocks.execute).toHaveBeenCalledTimes(1);
+
+        if (cleanup === 'logout') {
+            mocks.watch.isLoggedIn = false;
+        } else {
+            mocks.settings.discoveryEnabled = false;
+        }
+        await nextTick();
+        resolveRequest({ status: 202, data: '' });
+        await flushInitialization();
+        await vi.advanceTimersByTimeAsync(INGEST_HEARTBEAT_MS * 2);
+        expect(mocks.execute).toHaveBeenCalledTimes(1);
     });
 });

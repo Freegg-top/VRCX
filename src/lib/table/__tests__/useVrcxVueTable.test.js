@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import { useVrcxVueTable } from '../useVrcxVueTable';
 
@@ -383,5 +384,79 @@ describe('useVrcxVueTable persistence', () => {
         const meta = table.options.meta;
         expect(meta.resetAll).toBeUndefined();
         expect(meta.columnOrderLocked).toBeUndefined();
+    });
+});
+
+describe('sorted rows with external column values', () => {
+    it('refreshes displayed friend numbers and resorts after the numbering mode changes', async () => {
+        const friendNumberRemap = ref(false);
+        const officialNumbers = { usr_a: 3, usr_b: 1, usr_c: 2 };
+        const remappedNumbers = { usr_a: 1, usr_b: 3, usr_c: 2 };
+        const getFriendNumber = (id) =>
+            (friendNumberRemap.value ? remappedNumbers : officialNumbers)[id] ?? 0;
+        const data = ref([
+            { id: 'usr_a', displayName: 'Charlie' },
+            { id: 'usr_b', displayName: 'Alice' },
+            { id: 'usr_c', displayName: 'Bob' }
+        ]);
+        const columns = computed(() => [
+            {
+                id: 'friendNumber',
+                accessorFn: (row) => getFriendNumber(row.id),
+                sortFn: (rowA, rowB) =>
+                    getFriendNumber(rowA.original.id) - getFriendNumber(rowB.original.id),
+                cell: ({ row }) => getFriendNumber(row.original.id)
+            },
+            { id: 'displayName', accessorKey: 'displayName' }
+        ]);
+        const { table } = useVrcxVueTable({
+            get data() {
+                return data.value;
+            },
+            columns: columns.value,
+            initialSorting: [{ id: 'displayName', desc: false }]
+        });
+        watch(columns, (next) => {
+            table.setOptions((previous) => ({ ...previous, columns: next }));
+        });
+        watch(
+            friendNumberRemap,
+            () => {
+                data.value = [...data.value];
+            },
+            { flush: 'sync' }
+        );
+
+        const getNumbers = () =>
+            table.getRowModel().rows.map((row) => {
+                const cell = row.getAllCells().find((item) => item.column.id === 'friendNumber');
+                return cell.column.columnDef.cell(cell.getContext());
+            });
+
+        expect(table.getRowModel().rows.map((row) => row.original.displayName)).toEqual([
+            'Alice',
+            'Bob',
+            'Charlie'
+        ]);
+        expect(getNumbers()).toEqual([1, 2, 3]);
+
+        friendNumberRemap.value = true;
+        await nextTick();
+
+        expect(table.getRowModel().rows.map((row) => row.original.displayName)).toEqual([
+            'Alice',
+            'Bob',
+            'Charlie'
+        ]);
+        expect(getNumbers()).toEqual([3, 2, 1]);
+
+        table.setSorting([{ id: 'friendNumber', desc: false }]);
+        await nextTick();
+        expect(table.getRowModel().rows.map((row) => row.original.id)).toEqual(['usr_a', 'usr_c', 'usr_b']);
+
+        friendNumberRemap.value = false;
+        await nextTick();
+        expect(table.getRowModel().rows.map((row) => row.original.id)).toEqual(['usr_b', 'usr_c', 'usr_a']);
+        expect(getNumbers()).toEqual([1, 2, 3]);
     });
 });

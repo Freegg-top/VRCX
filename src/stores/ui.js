@@ -296,7 +296,7 @@ export const useUiStore = defineStore('Ui', () => {
                 const name = String(routeName);
                 removeNotify(name);
                 if (name === 'notification') {
-                    notificationStore.clearUnseenNotifications();
+                    notificationStore.markAllAsSeen();
                 }
             }
         }

@@ -3,11 +3,17 @@ import { createTestingPinia } from '@pinia/testing';
 import { flushPromises, shallowMount } from '@vue/test-utils';
 
 const dlcxMocks = vi.hoisted(() => ({
-    getUserHistory: vi.fn()
+    getUserHistory: vi.fn(),
+    getIsolatedUsers: vi.fn(),
+    triggerLookup: vi.fn(),
+    getLookupStatus: vi.fn()
 }));
 
 vi.mock('../../../../services/dlcxApi', () => ({
-    getUserHistory: dlcxMocks.getUserHistory
+    getUserHistory: dlcxMocks.getUserHistory,
+    getIsolatedUsers: dlcxMocks.getIsolatedUsers,
+    triggerLookup: dlcxMocks.triggerLookup,
+    getLookupStatus: dlcxMocks.getLookupStatus
 }));
 
 vi.mock('vue-i18n', () => ({
@@ -227,7 +233,10 @@ function mountComponent(overrides = {}) {
             stubs: {
                 Location: true,
                 Timer: true,
-                TooltipWrapper: true,
+                TooltipWrapper: {
+                    props: ['content'],
+                    template: '<div class="tooltip" :data-content="content"><slot /><slot name="content" /></div>'
+                },
                 AvatarInfo: true
             }
         }
@@ -239,6 +248,7 @@ describe('UserDialogInfoTab.vue', () => {
         vi.clearAllMocks();
         clearCloudObservationCache();
         dlcxMocks.getUserHistory.mockReset().mockResolvedValue({ user: null, history: [] });
+        dlcxMocks.getIsolatedUsers.mockReset().mockResolvedValue({ user_ids: [] });
     });
 
     describe('unit behavior', () => {
@@ -280,7 +290,44 @@ describe('UserDialogInfoTab.vue', () => {
             expect(wrapper.text()).not.toContain('dialog.user.info.cloud_observation_summary');
         });
 
-        test('hides cloud observation when only first-seen data is available', async () => {
+        test('shows observation count and last-seen details in the cloud tooltip', async () => {
+            dlcxMocks.getUserHistory.mockResolvedValue({
+                user: {
+                    first_seen: '2026-01-01T00:00:00.000Z',
+                    last_seen: '2026-11-22T00:00:00.000Z',
+                    observation_count: 7
+                },
+                history: []
+            });
+            const wrapper = mountComponent({ dlcx: { licenseKey: 'key', licenseStatus: 'ok' } });
+            await flushPromises();
+            useDLCXSettingsStore().$patch({ licenseKey: 'key', licenseStatus: 'ok', enableTrace: true });
+            wrapper.vm.onTabActivated();
+            await flushPromises();
+
+            const tooltip = wrapper
+                .findAll('.tooltip')
+                .find((node) => String(node.attributes('data-content')).includes('cloud_observation_tooltip'));
+            expect(tooltip).toBeDefined();
+            expect(tooltip.attributes('data-content')).toContain('"count":7');
+            expect(tooltip.attributes('data-content')).toContain('"last"');
+            expect(dlcxMocks.getUserHistory).toHaveBeenCalledWith('usr_target', 1);
+            expect(dlcxMocks.triggerLookup).not.toHaveBeenCalled();
+            expect(dlcxMocks.getLookupStatus).not.toHaveBeenCalled();
+        });
+
+        test('isolated player shows cloud observation row with em-dash', async () => {
+            dlcxMocks.getIsolatedUsers.mockResolvedValue({ user_ids: ['usr_target'] });
+            const wrapper = mountComponent({ dlcx: { licenseKey: 'key', licenseStatus: 'ok' } });
+            wrapper.vm.onTabActivated();
+            await flushPromises();
+
+            expect(dlcxMocks.getIsolatedUsers).toHaveBeenCalledTimes(1);
+            expect(dlcxMocks.getUserHistory).not.toHaveBeenCalled();
+            expect(wrapper.text()).toContain('dialog.user.info.cloud_observation');
+        });
+
+        test('first-seen-only player shows em-dash cloud observation', async () => {
             dlcxMocks.getUserHistory.mockResolvedValue({
                 user: { first_seen: '2026-01-01T00:00:00.000Z', last_seen: '' },
                 history: []
@@ -296,23 +343,23 @@ describe('UserDialogInfoTab.vue', () => {
             wrapper.vm.onTabActivated();
             await flushPromises();
 
-            expect(wrapper.text()).not.toContain('dialog.user.info.cloud_observation');
+            expect(wrapper.text()).toContain('dialog.user.info.cloud_observation');
             expect(wrapper.text()).not.toContain('dialog.user.info.cloud_observation_first');
             expect(wrapper.text()).not.toContain('dialog.user.info.cloud_observation_summary');
             expect(wrapper.text()).not.toContain('dialog.user.info.cloud_observation_last');
         });
 
-        test('hides the cloud observation row for empty or failed cloud data', async () => {
+        test('empty or failed cloud data shows em-dash', async () => {
             const wrapper = mountComponent({ dlcx: { licenseKey: 'key', licenseStatus: 'ok' } });
             wrapper.vm.onTabActivated();
             await flushPromises();
-            expect(wrapper.text()).not.toContain('dialog.user.info.cloud_observation');
+            expect(wrapper.text()).toContain('dialog.user.info.cloud_observation');
 
             const failedWrapper = mountComponent({ dlcx: { licenseKey: 'key', licenseStatus: 'ok' } });
             dlcxMocks.getUserHistory.mockRejectedValueOnce(new Error('offline'));
             failedWrapper.vm.onTabActivated();
             await flushPromises();
-            expect(failedWrapper.text()).not.toContain('dialog.user.info.cloud_observation');
+            expect(failedWrapper.text()).toContain('dialog.user.info.cloud_observation');
         });
 
         test.each(['invalid', 'expired', 'offline'])(
@@ -322,7 +369,7 @@ describe('UserDialogInfoTab.vue', () => {
                 wrapper.vm.onTabActivated();
                 await flushPromises();
                 expect(dlcxMocks.getUserHistory).not.toHaveBeenCalled();
-                expect(wrapper.text()).not.toContain('dialog.user.info.cloud_observation');
+                expect(wrapper.text()).toContain('dialog.user.info.cloud_observation');
             }
         );
     });

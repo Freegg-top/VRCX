@@ -78,6 +78,30 @@ describe('groupApiBreaker', () => {
         expect(breaker.isGroupApiCoolingDown()).toBe(false);
     });
 
+    test('honors a numeric Retry-After response header', async () => {
+        const breaker = await loadBreaker();
+        const headers = new Headers({ 'Retry-After': '120' });
+
+        breaker.markGroupApi429({ headers });
+
+        vi.advanceTimersByTime(119_999);
+        expect(breaker.isGroupApiCoolingDown()).toBe(true);
+        vi.advanceTimersByTime(1);
+        expect(breaker.isGroupApiCoolingDown()).toBe(false);
+    });
+
+    test('honors an HTTP-date Retry-After response header', async () => {
+        const breaker = await loadBreaker();
+        const retryAt = new Date(Date.now() + 180_000).toUTCString();
+
+        breaker.markGroupApi429({ response: { headers: { 'retry-after': retryAt } } });
+
+        vi.advanceTimersByTime(179_999);
+        expect(breaker.isGroupApiCoolingDown()).toBe(true);
+        vi.advanceTimersByTime(1);
+        expect(breaker.isGroupApiCoolingDown()).toBe(false);
+    });
+
     test('a success resets the breaker and allows the next warning', async () => {
         const breaker = await loadBreaker();
 

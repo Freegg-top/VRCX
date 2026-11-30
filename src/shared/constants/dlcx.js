@@ -11,7 +11,8 @@ const DLCX_CONFIG_KEYS = Object.freeze({
     enableTrace: 'VRCX_oversee_enableTrace',
     enableWatchPush: 'VRCX_oversee_enableWatchPush',
     enableBlockAlerts: 'VRCX_oversee_enableBlockAlerts',
-    ingestEnabled: 'VRCX_oversee_ingestEnabled'
+    ingestEnabled: 'VRCX_oversee_ingestEnabled',
+    discoveryEnabled: 'VRCX_oversee_discoveryEnabled'
 });
 
 // license 校验状态机取值 (非持久化, 由 dlcxApi 探测/回写)

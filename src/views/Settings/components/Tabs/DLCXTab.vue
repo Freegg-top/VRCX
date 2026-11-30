@@ -11,6 +11,7 @@
         <SettingsGroup :title="t('view.settings.dlcx.license.header')">
             <template #description>
                 <p class="m-0">{{ t('view.settings.dlcx.license.description') }}</p>
+                <p class="m-0 mt-1">{{ t('view.settings.dlcx.license.how_to_get') }}</p>
             </template>
 
             <SettingsItem
@@ -54,16 +55,29 @@
             </SettingsItem>
         </SettingsGroup>
 
+        <SettingsGroup :title="t('view.settings.dlcx.data_reporting.header')">
+            <template #description>
+                <p class="m-0">{{ t('view.settings.dlcx.data_reporting.description') }}</p>
+            </template>
 
-        <SettingsGroup :title="t('view.settings.dlcx.ingest.header')">
             <SettingsItem
-                :label="t('view.settings.dlcx.ingest.enable')"
-                :description="t('view.settings.dlcx.ingest.enable_description')"
+                :label="t('view.settings.dlcx.data_reporting.ingest.enable')"
+                :description="t('view.settings.dlcx.data_reporting.ingest.enable_description')"
                 toggle>
                 <Switch
                     :model-value="ingestEnabled"
-                    :ariaLabel="t('view.settings.dlcx.ingest.enable')"
+                    :ariaLabel="t('view.settings.dlcx.data_reporting.ingest.enable')"
                     @update:modelValue="setIngestEnabled" />
+            </SettingsItem>
+
+            <SettingsItem
+                :label="t('view.settings.dlcx.data_reporting.discovery.enable')"
+                :description="t('view.settings.dlcx.data_reporting.discovery.enable_description')"
+                toggle>
+                <Switch
+                    :model-value="discoveryEnabled"
+                    :ariaLabel="t('view.settings.dlcx.data_reporting.discovery.enable')"
+                    @update:modelValue="setDiscoveryEnabled" />
             </SettingsItem>
         </SettingsGroup>
 
@@ -124,11 +138,26 @@
     const router = useRouter();
 
     const dlcxSettingsStore = useDLCXSettingsStore();
-    const { licenseKey, apiBase, enableTrace, enableWatchPush, enableBlockAlerts, ingestEnabled, licenseStatus } =
-        storeToRefs(dlcxSettingsStore);
+    const {
+        licenseKey,
+        apiBase,
+        enableTrace,
+        enableWatchPush,
+        enableBlockAlerts,
+        ingestEnabled,
+        discoveryEnabled,
+        licenseStatus
+    } = storeToRefs(dlcxSettingsStore);
 
-    const { setLicenseKey, setApiBase, setEnableTrace, setEnableWatchPush, setEnableBlockAlerts, setIngestEnabled } =
-        dlcxSettingsStore;
+    const {
+        setLicenseKey,
+        setApiBase,
+        setEnableTrace,
+        setEnableWatchPush,
+        setEnableBlockAlerts,
+        setIngestEnabled,
+        setDiscoveryEnabled
+    } = dlcxSettingsStore;
 
     const licenseKeyInput = ref('');
     const apiBaseInput = ref('');

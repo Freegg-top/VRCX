@@ -28,7 +28,7 @@ import { FEED_GROUP_RETENTION_DAYS } from '../../shared/constants/settings.js';
 
 // P2-9: watched_user 建表语句此前在 initTables / initUserTables 各写一份, 合并为一份
 const WATCHED_USER_TABLE_SQL =
-    'CREATE TABLE IF NOT EXISTS watched_user (user_id TEXT NOT NULL, display_name TEXT, created_at TEXT, owner_user_id TEXT NOT NULL DEFAULT \'\', PRIMARY KEY (user_id, owner_user_id))';
+    "CREATE TABLE IF NOT EXISTS watched_user (user_id TEXT NOT NULL, display_name TEXT, created_at TEXT, owner_user_id TEXT NOT NULL DEFAULT '', PRIMARY KEY (user_id, owner_user_id))";
 
 const dbVars = import.meta.hot?.data.dbVars ?? {
     userId: '',
@@ -164,8 +164,19 @@ const database = {
             `CREATE INDEX IF NOT EXISTS ${dbVars.userPrefix}_friend_log_history_user_id_idx ON ${dbVars.userPrefix}_friend_log_history (user_id)`
         );
         await sqliteService.executeNonQuery(
-            `CREATE TABLE IF NOT EXISTS ${dbVars.userPrefix}_notifications (id TEXT PRIMARY KEY, created_at TEXT, type TEXT, sender_user_id TEXT, sender_username TEXT, receiver_user_id TEXT, message TEXT, world_id TEXT, world_name TEXT, image_url TEXT, invite_message TEXT, request_message TEXT, response_message TEXT, expired INTEGER)`
+            `CREATE TABLE IF NOT EXISTS ${dbVars.userPrefix}_notifications (id TEXT PRIMARY KEY, created_at TEXT, type TEXT, sender_user_id TEXT, sender_username TEXT, receiver_user_id TEXT, message TEXT, world_id TEXT, world_name TEXT, image_url TEXT, invite_message TEXT, request_message TEXT, response_message TEXT, expired INTEGER, seen INTEGER)`
         );
+        let hasSeenColumn = false;
+        await sqliteService.execute((dbRow) => {
+            if (dbRow[1] === 'seen') {
+                hasSeenColumn = true;
+            }
+        }, `PRAGMA table_info(${dbVars.userPrefix}_notifications)`);
+        if (!hasSeenColumn) {
+            await sqliteService.executeNonQuery(
+                `ALTER TABLE ${dbVars.userPrefix}_notifications ADD COLUMN seen INTEGER`
+            );
+        }
         await sqliteService.executeNonQuery(
             `CREATE TABLE IF NOT EXISTS ${dbVars.userPrefix}_notifications_v2 (id TEXT PRIMARY KEY, created_at TEXT, updated_at TEXT, expires_at TEXT, type TEXT, link TEXT, link_text TEXT, message TEXT, title TEXT, image_url TEXT, seen INTEGER, sender_user_id TEXT, sender_username TEXT, data TEXT, responses TEXT, details TEXT)`
         );
@@ -263,9 +274,7 @@ const database = {
         // coordinator 里跑(本组禁改区), 这里选在登录必经的 initUserTables 执行,
         // 每次登录清一次足够(见汇报说明)
         try {
-            const cutoffDate = new Date(
-                Date.now() - FEED_GROUP_RETENTION_DAYS * 24 * 60 * 60 * 1000
-            ).toISOString();
+            const cutoffDate = new Date(Date.now() - FEED_GROUP_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
             await sqliteService.executeNonQuery(
                 `DELETE FROM ${dbVars.userPrefix}_feed_group WHERE created_at < @cutoff`,
                 { '@cutoff': cutoffDate }

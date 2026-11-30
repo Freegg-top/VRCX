@@ -83,7 +83,8 @@ export const createColumns = ({
     onToggleFriendSelection,
     onConfirmDeleteFriend,
     userImage,
-    friendProfiles
+    friendProfiles,
+    getFriendNumber
 }) => {
     const cols = [];
 
@@ -121,7 +122,7 @@ export const createColumns = ({
         },
         {
             id: 'friendNumber',
-            accessorFn: (row) => row?.$friendNumber,
+            accessorFn: (row) => getFriendNumber?.(row?.id) ?? row?.$friendNumber,
             header: ({ column }) =>
                 sortButton({
                     column,
@@ -130,8 +131,8 @@ export const createColumns = ({
                 }),
             size: 100,
             meta: { label: () => t('table.friendList.no') },
-            sortFn: sortByNumber((row) => row?.$friendNumber ?? 0),
-            cell: ({ row }) => <span>{row.original?.$friendNumber || ''}</span>
+            sortFn: sortByNumber((row) => getFriendNumber?.(row?.id) ?? row?.$friendNumber ?? 0),
+            cell: ({ row }) => <span>{getFriendNumber?.(row.original?.id) || row.original?.$friendNumber || ''}</span>
         },
         {
             id: 'avatar',

@@ -21,4 +21,16 @@ describe('navDefinitions watched-users entry', () => {
         expect(definition.icon).toBe('ri-eye-line');
         expect(definition.labelKey).toBe('nav_tooltip.watched_users');
     });
+
+    it('places cloud lookup directly after watch list in the DLC navigation route definitions', () => {
+        const definition = getDefinition('cloud-lookup');
+        const watchedIndex = navDefinitions.findIndex((item) => item.key === 'watched-users');
+        const lookupIndex = navDefinitions.findIndex((item) => item.key === 'cloud-lookup');
+
+        expect(definition.routeName).toBe('cloud-lookup');
+        expect(definition.icon).toBe('ri-cloud-line');
+        expect(definition.labelKey).toBe('nav_tooltip.cloud_lookup');
+        expect(definition.action).toBeUndefined();
+        expect(lookupIndex).toBe(watchedIndex + 1);
+    });
 });

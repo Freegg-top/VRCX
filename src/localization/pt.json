@@ -480,7 +480,13 @@
             "favorites_only_tooltip": "Filtrar apenas favoritos",
             "search_placeholder": "Pesquisar",
             "filter_placeholder": "Filtrar",
-            "load_mutual_friends": "Carregar Amigos Mútuos"
+            "load_mutual_friends": "Carregar Amigos Mútuos",
+            "friend_number_toggle": "Alternar modo do número de amigo",
+            "friend_number_mode_official": "Número oficial de amigo",
+            "friend_number_mode_remapped": "Renumerado pela data de amizade, da mais antiga à mais recente"
+        },
+        "friend_groups": {
+            "empty": "Sem dados ainda; serão exibidos automaticamente após a gravação pela sondagem em segundo plano (cerca de alguns minutos)."
         },
         "charts": {
             "instance_activity": {

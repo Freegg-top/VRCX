@@ -221,6 +221,13 @@ export const useUpdateLoopStore = defineStore('UpdateLoop', () => {
     /**
      * @param value
      */
+    function setNextFriendsRefresh(value) {
+        state.nextFriendsRefresh = value;
+    }
+
+    /**
+     * @param value
+     */
     function setNextCurrentUserRefresh(value) {
         state.nextCurrentUserRefresh = value;
     }
@@ -235,6 +242,7 @@ export const useUpdateLoopStore = defineStore('UpdateLoop', () => {
         updateLoop,
         setIpcTimeout,
         setNextCurrentUserRefresh,
+        setNextFriendsRefresh,
         setNextDiscordUpdate,
         setNextGroupInstanceRefresh,
         setNextClearVRCXCacheCheck

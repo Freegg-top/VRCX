@@ -2,6 +2,7 @@ import { i18n } from '../plugins/i18n';
 import { resetFriendNetworkState } from './friendNetworkCoordinator';
 import { resetMutualCoordinator } from './mutualCoordinator';
 import { invalidateMyCloudConnections } from '../services/dlcxUserData';
+import { clearCloudObservationCache } from '../services/dlcxUserCardData';
 
 import Noty from 'noty';
 
@@ -24,6 +25,7 @@ import webApiService from '../services/webapi';
  */
 export async function runLogoutFlow() {
     invalidateMyCloudConnections();
+    clearCloudObservationCache();
     resetFriendNetworkState();
     resetMutualCoordinator();
     const authStore = useAuthStore();

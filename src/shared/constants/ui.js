@@ -65,6 +65,13 @@ const navDefinitions = [
         routeName: 'watched-users'
     },
     {
+        key: 'cloud-lookup',
+        icon: 'ri-cloud-line',
+        tooltip: 'nav_tooltip.cloud_lookup',
+        labelKey: 'nav_tooltip.cloud_lookup',
+        routeName: 'cloud-lookup'
+    },
+    {
         key: 'search',
         icon: 'ri-search-line',
         tooltip: 'nav_tooltip.search',

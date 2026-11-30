@@ -22,7 +22,8 @@ const notifications = {
                     requestMessage: dbRow[11],
                     responseMessage: dbRow[12]
                 },
-                $isExpired: dbRow[13] === 1
+                $isExpired: dbRow[13] === 1,
+                seen: dbRow[14] === 1
             };
             notifications.unshift(row);
         }, `SELECT * FROM ${dbVars.userPrefix}_notifications ORDER BY created_at DESC LIMIT ${dbVars.maxTableSize}`);
@@ -62,7 +63,8 @@ const notifications = {
                     requestMessage: dbRow[11],
                     responseMessage: dbRow[12]
                 },
-                $isExpired: dbRow[13] === 1
+                $isExpired: dbRow[13] === 1,
+                seen: dbRow[14] === 1
             };
             notifications.unshift(row);
         }, `SELECT * FROM ${dbVars.userPrefix}_notifications WHERE (sender_username LIKE '%${search}%' OR message LIKE '%${search}%' OR world_name LIKE '%${search}%') ${vipQuery} ${filterQuery} ORDER BY created_at DESC LIMIT ${maxEntries}`);
@@ -139,6 +141,12 @@ const notifications = {
                 '@expired': expired
             }
         );
+    },
+
+    seenNotification(id) {
+        sqliteService.executeNonQuery(`UPDATE ${dbVars.userPrefix}_notifications SET seen = 1 WHERE id = @id`, {
+            '@id': id
+        });
     },
 
     // notifications v2

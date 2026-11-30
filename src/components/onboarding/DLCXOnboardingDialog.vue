@@ -293,6 +293,7 @@
     const sharingPoints = [
         'onboarding.dlcx.sharing.point_default',
         'onboarding.dlcx.sharing.point_public',
+        'onboarding.dlcx.sharing.point_hidden',
         'onboarding.dlcx.sharing.point_settings'
     ];
     const backgroundPoints = [

@@ -200,8 +200,6 @@ export const useNotificationStore = defineStore('Notification', () => {
         const { length } = array;
         if (ref.seen) {
             removeFromArray(unseenNotifications.value, ref.id);
-        } else if (!unseenNotifications.value.includes(ref.id)) {
-            unseenNotifications.value.push(ref.id);
         }
         for (let i = 0; i < length; ++i) {
             if (array[i].id === ref.id) {
@@ -212,12 +210,15 @@ export const useNotificationStore = defineStore('Notification', () => {
         if (ref.senderUserId !== userStore.currentUser.id) {
             const isExcludedType =
                 ref.type === 'friendRequest' || ref.type === 'ignoredFriendRequest' || ref.type.includes('.');
-            const isNotificationInitReady = !notificationInitStatus.value || !isNotificationsLoading.value;
+            const isNotificationInitReady = notificationInitStatus.value && !isNotificationsLoading.value;
             const matchesNotificationTypeFilter =
                 notificationTable.value.filters[0].value.length === 0 ||
                 notificationTable.value.filters[0].value.includes(ref.type);
 
             if (!isExcludedType) {
+                if (!ref.seen && !unseenNotifications.value.includes(ref.id)) {
+                    unseenNotifications.value.push(ref.id);
+                }
                 database.addNotificationToDatabase(ref);
             }
             if (isNotificationInitReady) {
@@ -234,7 +235,7 @@ export const useNotificationStore = defineStore('Notification', () => {
                 queueNotificationNoty(ref);
                 sharedFeedStore.addEntry(ref);
             }
-            if (matchesNotificationTypeFilter && !isExcludedType) {
+            if (isNotificationInitReady && matchesNotificationTypeFilter && !isExcludedType) {
                 uiStore.notifyMenu('notification');
             }
         }
@@ -430,7 +431,11 @@ export const useNotificationStore = defineStore('Notification', () => {
         if (ref) {
             ref.seen = true;
         }
-        database.seenNotificationV2(notificationId);
+        if (ref?.version >= 2) {
+            database.seenNotificationV2(notificationId);
+        } else {
+            database.seenNotification(notificationId);
+        }
     }
 
     const seeQueue = [];
@@ -595,9 +600,11 @@ export const useNotificationStore = defineStore('Notification', () => {
      */
     function handleNotificationV2(args) {
         const ref = applyNotificationV2(args.json);
+        const isExcludedType =
+            ref.type === 'friendRequest' || ref.type === 'ignoredFriendRequest' || ref.type.includes('.');
         if (ref.seen) {
             removeFromArray(unseenNotifications.value, ref.id);
-        } else if (!unseenNotifications.value.includes(ref.id)) {
+        } else if (!isExcludedType && !unseenNotifications.value.includes(ref.id)) {
             unseenNotifications.value.push(ref.id);
         }
         const existingNotification = notificationTable.value.data.find((n) => n.id === ref.id);
@@ -607,7 +614,7 @@ export const useNotificationStore = defineStore('Notification', () => {
             return;
         }
 
-        const isNotificationInitReady = !notificationInitStatus.value || !isNotificationsLoading.value;
+        const isNotificationInitReady = notificationInitStatus.value && !isNotificationsLoading.value;
         const matchesNotificationTypeFilter =
             notificationTable.value.filters[0].value.length === 0 ||
             notificationTable.value.filters[0].value.includes(ref.type);

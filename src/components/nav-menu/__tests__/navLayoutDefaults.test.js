@@ -15,7 +15,8 @@ describe('DLC navigation layout', () => {
             'friend-worlds',
             'charts-friend-activity',
             'friend-groups',
-            'watched-users'
+            'watched-users',
+            'cloud-lookup'
         ]);
         expect(layout.find((entry) => entry.id === 'default-folder-charts').items).not.toContain(
             'charts-friend-activity'

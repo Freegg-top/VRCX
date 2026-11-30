@@ -123,7 +123,8 @@
                             <li
                                 v-for="row in friendWorldRecords"
                                 :key="row.created_at + row.location"
-                                class="group grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2">
+                                class="group grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2"
+                                :class="{ 'is-current-row': row.isCurrent }">
                                 <time
                                     class="text-muted-foreground pt-4 text-right font-mono text-xs tabular-nums"
                                     :datetime="row.created_at">
@@ -159,6 +160,9 @@
                                             <span class="min-w-0 truncate text-sm font-medium">
                                                 {{ getWorldDisplayName(row) }}
                                             </span>
+                                            <Badge v-if="row.isCurrent" variant="default" class="flex-none text-xs">
+                                                {{ t('view.charts.friend_activity.current_badge') }}
+                                            </Badge>
                                             <Badge v-if="row.groupName" variant="outline" class="flex-none text-xs">
                                                 {{ row.groupName }}
                                             </Badge>
@@ -371,6 +375,35 @@
                     const newer = deduped[index - 1];
                     row.durationMs = newer ? dayjs(newer.created_at).diff(row.created_at) : 0;
                 });
+                // 当前所在房间：好友实时位置插到时间线顶部（用户反馈：换房才写入导致当前所在不显示）
+                // 仅当选中日期为今天时才插入，否则历史日期会错误显示当前世界
+                const isToday = dayjs.tz(selectedDate.value).isSame(dayjs.tz(), 'day');
+                if (isToday) {
+                    try {
+                        const friend = friendStore.friends.get(selectedFriendId.value);
+                        const currentLocation = friend?.ref?.location;
+                        if (currentLocation && currentLocation !== 'offline' && currentLocation !== 'traveling') {
+                            const curLoc = parseLocation(currentLocation);
+                            const first = deduped[0];
+                            if (!first || first.location !== currentLocation) {
+                                deduped.unshift({
+                                    created_at: friend.ref.last_seen || new Date().toISOString(),
+                                    location: currentLocation,
+                                    worldName: '',
+                                    groupName: '',
+                                    worldId: curLoc.worldId,
+                                    instanceName: curLoc.instanceName,
+                                    durationMs: 0,
+                                    isCurrent: true
+                                });
+                            } else {
+                                first.isCurrent = true;
+                            }
+                        }
+                    } catch (e) {
+                        // 好友不在任何房间时忽略
+                    }
+                }
                 friendWorldRecords.value = deduped;
                 void fetchMissingWorldThumbnails(deduped);
             } catch (err) {

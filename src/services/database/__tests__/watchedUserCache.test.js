@@ -83,11 +83,21 @@ describe('watchedUserCache', () => {
         });
     });
 
+    test('clears legacy basic trust rows so they can be refreshed as unknown', async () => {
+        await watchedUserCache.clearWatchedUserBasicTrust();
+
+        expect(mocks.executeNonQuery).toHaveBeenCalledTimes(1);
+        expect(mocks.executeNonQuery.mock.calls[0][0]).toBe(
+            "UPDATE usrme_watched_user_cache SET trust = '' WHERE trust = 'system_trust_basic'"
+        );
+    });
+
     test('skips database access before the account prefix is initialized', async () => {
         dbVars.userPrefix = '';
 
         await expect(watchedUserCache.getWatchedUserCache()).resolves.toEqual([]);
         await expect(watchedUserCache.setWatchedUserCache({ id: 'usr_a' })).resolves.toBe('');
+        await expect(watchedUserCache.clearWatchedUserBasicTrust()).resolves.toBeUndefined();
         expect(mocks.execute).not.toHaveBeenCalled();
         expect(mocks.executeNonQuery).not.toHaveBeenCalled();
     });

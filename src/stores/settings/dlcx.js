@@ -60,6 +60,8 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
     const enableBlockAlerts = ref(true);
     // 房间名单上传涉及隐私, 仅用户显式开启后工作.
     const ingestEnabled = ref(false);
+    // 匿名世界发现同样默认关闭, 开启后也只上传当前世界 ID.
+    const discoveryEnabled = ref(false);
     // 非持久化: license 校验状态, 由 dlcxApi 探测/回写
     const licenseStatus = ref('unknown');
 
@@ -71,7 +73,8 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
             enableTraceConfig,
             enableWatchPushConfig,
             enableBlockAlertsConfig,
-            ingestEnabledConfig
+            ingestEnabledConfig,
+            discoveryEnabledConfig
         ] = await Promise.all([
             configRepository.getString(DLCX_CONFIG_KEYS.licenseKey, ''),
             configRepository.getString(DLCX_CONFIG_KEYS.apiBase, DLCX_API_BASE),
@@ -79,7 +82,8 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
             configRepository.getBool(DLCX_CONFIG_KEYS.enableTrace, true),
             configRepository.getBool(DLCX_CONFIG_KEYS.enableWatchPush, true),
             configRepository.getBool(DLCX_CONFIG_KEYS.enableBlockAlerts, true),
-            configRepository.getBool(DLCX_CONFIG_KEYS.ingestEnabled, false)
+            configRepository.getBool(DLCX_CONFIG_KEYS.ingestEnabled, false),
+            configRepository.getBool(DLCX_CONFIG_KEYS.discoveryEnabled, false)
         ]);
 
         licenseKey.value = licenseKeyConfig || '';
@@ -89,6 +93,7 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
         enableWatchPush.value = enableWatchPushConfig;
         enableBlockAlerts.value = enableBlockAlertsConfig;
         ingestEnabled.value = ingestEnabledConfig;
+        discoveryEnabled.value = discoveryEnabledConfig;
     }
 
     const readyPromise = initDLCXSettings();
@@ -157,6 +162,11 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
         configRepository.setBool(DLCX_CONFIG_KEYS.ingestEnabled, ingestEnabled.value);
     }
 
+    function setDiscoveryEnabled() {
+        discoveryEnabled.value = !discoveryEnabled.value;
+        configRepository.setBool(DLCX_CONFIG_KEYS.discoveryEnabled, discoveryEnabled.value);
+    }
+
     /**
      * 加入关注名单: 校验 usr_ 前缀、转小写、去重并持久化.
      *
@@ -197,6 +207,7 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
         enableWatchPush,
         enableBlockAlerts,
         ingestEnabled,
+        discoveryEnabled,
         licenseStatus,
 
         initDLCXSettings,
@@ -208,6 +219,7 @@ export const useDLCXSettingsStore = defineStore('DLCXSettings', () => {
         setEnableWatchPush,
         setEnableBlockAlerts,
         setIngestEnabled,
+        setDiscoveryEnabled,
         addWatch,
         removeWatch
     };

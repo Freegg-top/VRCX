@@ -1,6 +1,10 @@
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 
+import { createRateLimiter } from '../../../shared/utils/throttle';
+import { i18n } from '../../../plugins/i18n';
+import { isGroupApiCoolingDown, markGroupApi429 } from '../../../coordinators/groupApiBreaker';
+
 /**
  * Composable for batch moderation operations with progress tracking.
  *
@@ -29,11 +33,24 @@ export function useGroupBatchOperations(deps) {
      * @returns {Promise<void>}
      */
     async function runBatchOperation({ action, logPrefix, successMessage, errorMessage, skipSelf = true, onComplete }) {
+        if (progressTotal.value) return;
+        // 群组接口 429 熔断期间不开启新批次, 避免继续打 API
+        if (isGroupApiCoolingDown()) {
+            toast.warning(i18n.global.t('message.group_api.batch_aborted', { done: 0, total: 0 }));
+            return;
+        }
         const users = [...deps.groupMemberModeration.value.selectedUsersArray];
         const memberCount = users.length;
         const groupId = deps.groupMemberModeration.value.id;
         progressTotal.value = memberCount;
+        // 批量群操作是典型 429 源: 逐请求限速 (1次/秒, 与群组后台任务一致)
+        const rateLimiter = createRateLimiter({
+            limitPerInterval: 1,
+            intervalMs: 1000
+        });
         let allSuccess = true;
+        let aborted = false;
+        let completedCount = 0;
 
         for (let i = 0; i < memberCount; i++) {
             if (!progressTotal.value) break;
@@ -42,17 +59,37 @@ export function useGroupBatchOperations(deps) {
 
             if (skipSelf && user.userId === deps.currentUser.value.id) continue;
 
+            if (isGroupApiCoolingDown()) {
+                // 其它流程触发 429 熔断: 保留已完成的操作, 中止剩余批次
+                aborted = true;
+                break;
+            }
+            await rateLimiter.wait();
+            if (!progressTotal.value) break;
+
             console.log(`${logPrefix} ${user.userId} ${i + 1}/${memberCount}`);
             try {
                 await action(user, groupId);
+                completedCount++;
             } catch (err) {
                 console.error(err);
                 toast.error(`${errorMessage}: ${err}`);
                 allSuccess = false;
+                if (err?.status === 429 || (err?.message || '').includes('429')) {
+                    // 命中 429: 触发熔断并中止批次
+                    markGroupApi429(err);
+                    aborted = true;
+                    break;
+                }
             }
         }
 
-        if (allSuccess) {
+        if (aborted) {
+            toast.warning(i18n.global.t('message.group_api.batch_aborted', {
+                done: completedCount,
+                total: memberCount
+            }));
+        } else if (allSuccess) {
             toast.success(successMessage.replace('{count}', String(memberCount)));
         }
         progressCurrent.value = 0;

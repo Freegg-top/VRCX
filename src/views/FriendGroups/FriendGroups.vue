@@ -11,59 +11,21 @@
 
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div class="flex items-center gap-2">
-                <Button
-                    size="sm"
-                    :disabled="loading"
-                    @click="handleLoad">
+                <Button size="sm" :disabled="loading" @click="handleLoad">
                     {{ t('view.friend_groups.load') }}
                 </Button>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    :disabled="refreshing"
-                    @click="handleRefresh">
+                <Button size="sm" variant="outline" :disabled="refreshing" @click="handleRefresh">
                     {{ refreshing ? t('view.friend_groups.refreshing') : t('view.friend_groups.refresh') }}
                 </Button>
             </div>
-            <Select v-model="sortByModel">
-                <SelectTrigger size="sm" class="w-44">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="friends">
-                        {{ t('view.friend_groups.sort_friends') }}
-                    </SelectItem>
-                    <SelectItem value="total">
-                        {{ t('view.friend_groups.sort_total') }}
-                    </SelectItem>
-                </SelectContent>
-            </Select>
-            <span
-                v-if="friendGroups.fofFetchTotal > 0"
-                class="text-muted-foreground text-xs">
-                {{
-                    t('view.friend_groups.fof_progress', {
-                        done: friendGroups.fofFetchDone,
-                        total: friendGroups.fofFetchTotal
-                    })
-                }}
-            </span>
-            <Input
-                v-model="search"
-                class="ml-auto max-w-56"
-                :placeholder="t('view.friend_groups.search')" />
+            <Input v-model="search" class="ml-auto max-w-56" :placeholder="t('view.friend_groups.search')" />
         </div>
 
-        <div
-            v-if="filteredGroups.length === 0"
-            class="text-muted-foreground py-6 text-center text-sm">
+        <div v-if="filteredGroups.length === 0" class="text-muted-foreground py-6 text-center text-sm">
             {{ loading ? t('view.friend_groups.loading') : t('view.friend_groups.empty') }}
         </div>
         <div v-else class="flex flex-col">
-            <div
-                v-for="group in visibleGroups"
-                :key="group.id"
-                class="rounded-md">
+            <div v-for="group in visibleGroups" :key="group.id" class="rounded-md">
                 <div
                     class="hover:bg-accent flex cursor-pointer items-center gap-3 px-2 py-2"
                     @click="toggleExpand(group.id)">
@@ -92,16 +54,6 @@
                             })
                         }}
                     </Badge>
-                    <Badge
-                        v-if="group.fof.length"
-                        variant="outline"
-                        class="flex-none">
-                        {{
-                            t('view.friend_groups.fof_count', {
-                                count: group.fof.length
-                            })
-                        }}
-                    </Badge>
                 </div>
                 <div v-if="expanded.has(group.id)" class="mb-2 ml-8 flex flex-col gap-1">
                     <div
@@ -111,16 +63,10 @@
                         @click="openUser(player.userId)">
                         <span class="truncate">{{ player.displayName }}</span>
                         <span class="text-muted-foreground flex-none text-xs">
-                            {{
-                                player.tag === 'friend'
-                                    ? t('view.friend_groups.friend_tag')
-                                    : t('view.friend_groups.fof_tag')
-                            }}
+                            {{ t('view.friend_groups.friend_tag') }}
                         </span>
                     </div>
-                    <div
-                        v-if="memberTotalPages(group) > 1"
-                        class="flex items-center justify-center gap-1 py-1">
+                    <div v-if="memberTotalPages(group) > 1" class="flex items-center justify-center gap-1 py-1">
                         <Button
                             size="icon-sm"
                             variant="ghost"
@@ -144,18 +90,14 @@
                             <ChevronRight class="size-4" />
                         </Button>
                     </div>
-                    <div
-                        v-if="group.friends.length + group.fof.length === 0"
-                        class="text-muted-foreground px-2 py-1 text-xs">
+                    <div v-if="group.friends.length === 0" class="text-muted-foreground px-2 py-1 text-xs">
                         {{ t('view.friend_groups.no_players') }}
                     </div>
                 </div>
             </div>
             <div class="mt-1 flex w-full items-center gap-3">
-                <div
-                    class="inline-flex flex-1 items-center justify-end gap-2">
-                    <span
-                        class="text-muted-foreground truncate text-xs">
+                <div class="inline-flex flex-1 items-center justify-end gap-2">
+                    <span class="text-muted-foreground truncate text-xs">
                         {{ t('table.pagination.rows_per_page') }}
                     </span>
                     <Select v-model="pageSizeModel">
@@ -163,10 +105,7 @@
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem
-                                v-for="size in pageSizes"
-                                :key="String(size)"
-                                :value="String(size)">
+                            <SelectItem v-for="size in pageSizes" :key="String(size)" :value="String(size)">
                                 {{ size }}
                             </SelectItem>
                         </SelectContent>
@@ -183,11 +122,7 @@
                         <PaginationPrevious />
                         <template
                             v-for="(item, index) in items"
-                            :key="
-                                item.type === 'page'
-                                    ? `page-${item.value}`
-                                    : `ellipsis-${index}`
-                            ">
+                            :key="item.type === 'page' ? `page-${item.value}` : `ellipsis-${index}`">
                             <PaginationItem
                                 v-if="item.type === 'page'"
                                 :value="item.value"
@@ -221,23 +156,14 @@
         PaginationNext,
         PaginationPrevious
     } from '../../components/ui/pagination';
-    import {
-        Select,
-        SelectContent,
-        SelectItem,
-        SelectTrigger,
-        SelectValue
-    } from '../../components/ui/select';
+    import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
     import { watchState } from '../../services/watchState';
     import { useAppearanceSettingsStore } from '../../stores';
-    import { useModalStore } from '../../stores/modal';
     import { showUserDialog } from '../../coordinators/userCoordinator';
     import { showGroupDialog } from '../../coordinators/groupCoordinator';
     import {
-        enableFofGroups,
         ensureMemberCounts,
         friendGroups,
-        getFofEstimate,
         loadFriendGroups,
         refreshFriendGroups
     } from '../../coordinators/friendGroupsCoordinator';
@@ -249,19 +175,10 @@
     const loading = ref(false);
     const refreshing = ref(false);
     const search = ref('');
-    const sortBy = ref('friends');
-    const sortByModel = computed({
-        get: () => String(sortBy.value),
-        set: (value) => {
-            sortBy.value = value === 'total' ? 'total' : 'friends';
-        }
-    });
     // 群组列表分页 (页大小取外观设置, 初始 100 与旧的"显示更多"容量一致)
     const pageNum = ref(1);
     const pageSize = ref(100);
-    const pageSizes = computed(
-        () => appearanceSettingsStore.tablePageSizes || [20, 50, 100, 200]
-    );
+    const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes || [20, 50, 100, 200]);
     const pageSizeModel = computed({
         get: () => String(pageSize.value),
         set: (value) => {
@@ -272,9 +189,6 @@
     watch(search, () => {
         pageNum.value = 1;
         memberPages.clear();
-    });
-    watch(sortBy, () => {
-        pageNum.value = 1;
     });
     // 成员列表默认折叠, 点击群组行展开
     const expanded = reactive(new Set());
@@ -288,8 +202,6 @@
     onMounted(() => {
         if (friendGroups.groupsById.size === 0) {
             handleLoad();
-        } else {
-            enableFofGroups();
         }
     });
 
@@ -310,7 +222,6 @@
         loading.value = true;
         try {
             await loadFriendGroups();
-            enableFofGroups();
         } finally {
             loading.value = false;
         }
@@ -318,24 +229,6 @@
 
     async function handleRefresh() {
         if (refreshing.value) {
-            return;
-        }
-        // 数据量大时刷新耗时可观, 先确认并给出预计耗时
-        const fofCount = await getFofEstimate();
-        const minutes = Math.max(1, Math.ceil(fofCount / 60));
-        const modalStore = useModalStore();
-        try {
-            const { ok } = await modalStore.confirm({
-                title: t('confirm.title'),
-                description: t('view.friend_groups.refresh_confirm', {
-                    count: fofCount,
-                    minutes
-                })
-            });
-            if (!ok) {
-                return;
-            }
-        } catch {
             return;
         }
         refreshing.value = true;
@@ -346,34 +239,18 @@
         }
     }
 
-    const sortedGroups = computed(() => [
-        ...friendGroups.groupsById.values()
-    ]);
+    const sortedGroups = computed(() => [...friendGroups.groupsById.values()]);
 
     const filteredGroups = computed(() => {
         const query = search.value.trim().toLowerCase();
-        const list = sortedGroups.value.slice().sort((a, b) => {
-            if (sortBy.value === 'total') {
-                return (
-                    b.friends.length + b.fof.length - (a.friends.length + a.fof.length) ||
-                    b.friends.length - a.friends.length
-                );
-            }
-            return (
-                b.friends.length - a.friends.length || b.fof.length - a.fof.length
-            );
-        });
+        const list = sortedGroups.value.slice().sort((a, b) => b.friends.length - a.friends.length);
         if (!query) {
             return list;
         }
-        return list.filter((group) =>
-            String(group.name).toLowerCase().includes(query)
-        );
+        return list.filter((group) => String(group.name).toLowerCase().includes(query));
     });
 
-    const totalPage = computed(() =>
-        Math.max(1, Math.ceil(filteredGroups.value.length / pageSize.value))
-    );
+    const totalPage = computed(() => Math.max(1, Math.ceil(filteredGroups.value.length / pageSize.value)));
 
     const visibleGroups = computed(() => {
         const start = (pageNum.value - 1) * pageSize.value;
@@ -397,26 +274,6 @@
     );
 
     /**
-     * 合并好友与好友的好友为平铺成员列表
-     * @param group
-     */
-    function mergedMembers(group) {
-        return [
-            ...group.friends.map((player) => ({
-                userId: player.userId,
-                displayName: player.displayName,
-                tag: 'friend'
-            })),
-            ...group.fof.map((player) => ({
-                userId: player.userId,
-                displayName: player.displayName,
-                tag: 'fof'
-            }))
-        ];
-    }
-
-    /**
-     *
      * @param groupId
      */
     function memberPageOf(groupId) {
@@ -424,29 +281,23 @@
     }
 
     /**
-     *
      * @param group
      */
     function memberTotalPages(group) {
-        return Math.max(
-            1,
-            Math.ceil(
-                (group.friends.length + group.fof.length) / MEMBER_PAGE_SIZE
-            )
-        );
+        return Math.max(1, Math.ceil(group.friends.length / MEMBER_PAGE_SIZE));
     }
 
     /**
      * 当前页的成员切片
+     *
      * @param group
      */
     function pagedMembers(group) {
         const start = (memberPageOf(group.id) - 1) * MEMBER_PAGE_SIZE;
-        return mergedMembers(group).slice(start, start + MEMBER_PAGE_SIZE);
+        return group.friends.slice(start, start + MEMBER_PAGE_SIZE);
     }
 
     /**
-     *
      * @param groupId
      * @param page
      */
@@ -460,7 +311,7 @@
             let sig = '';
             for (const groupId of memberPages.keys()) {
                 const group = friendGroups.groupsById.get(groupId);
-                sig += `${groupId}:${group?.friends.length ?? 0},${group?.fof.length ?? 0};`;
+                sig += `${groupId}:${group?.friends.length ?? 0};`;
             }
             return sig;
         },
@@ -480,7 +331,6 @@
     );
 
     /**
-     *
      * @param groupId
      */
     function toggleExpand(groupId) {
@@ -493,7 +343,6 @@
     }
 
     /**
-     *
      * @param groupId
      */
     function openGroup(groupId) {
@@ -501,7 +350,6 @@
     }
 
     /**
-     *
      * @param userId
      */
     function openUser(userId) {

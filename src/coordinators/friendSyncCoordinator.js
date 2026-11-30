@@ -25,6 +25,12 @@ export async function runRefreshFriendsListFlow() {
         await getCurrentUser();
     }
     await friendStore.refreshFriends();
+    // Fallback: refreshFriends() success path may not set this when the
+    // initial flow (runInitFriendsListFlow) failed earlier, leaving the
+    // websocket and other isFriendsLoaded-gated features disabled.
+    if (!watchState.isFriendsLoaded) {
+        watchState.isFriendsLoaded = true;
+    }
     reconnectWebSocket();
 }
 
@@ -37,6 +43,7 @@ export async function runInitFriendsListFlow(t) {
     const userStore = useUserStore();
     const friendStore = useFriendStore();
     const authStore = useAuthStore();
+    const updateLoopStore = useUpdateLoopStore();
 
     const userId = userStore.currentUser.id;
     friendStore.setIsRefreshFriendsLoading(true);
@@ -56,6 +63,11 @@ export async function runInitFriendsListFlow(t) {
             authStore.handleLogoutEvent();
             throw err;
         }
+        // Short-term auto retry: schedule a near-term friends refresh instead
+        // of waiting for the default 1 hour loop, otherwise changes made while
+        // VRCX was closed stay invisible until the user manually refreshes.
+        toast.error(t('message.friend.load_failed_retry'));
+        updateLoopStore.setNextFriendsRefresh(60);
     }
 
     // bulk sync friends to search index after initial load

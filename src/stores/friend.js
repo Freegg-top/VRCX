@@ -6,6 +6,7 @@ import { i18n } from '../plugins/i18n';
 import {
     compareByCreatedAtAscending,
     createRateLimiter,
+    createRemappedFriendNumbers,
     executeWithBackoff,
     getFriendsSortFunction,
     isRealInstance
@@ -49,8 +50,58 @@ export const useFriendStore = defineStore('Friend', () => {
     });
 
     const friendLog = new Map();
+    const friendAddedAt = reactive(new Map());
+    const friendNumberRemap = ref(false);
 
     const friends = reactive(new Map());
+
+    const remappedFriendNumbers = computed(() => createRemappedFriendNumbers(friends.values(), friendAddedAt));
+
+    /**
+     * @param {string} userId
+     * @returns {number}
+     */
+    function getFriendNumber(userId) {
+        if (friendNumberRemap.value) {
+            return remappedFriendNumbers.value.get(userId) ?? 0;
+        }
+        return friends.get(userId)?.ref?.$friendNumber ?? 0;
+    }
+
+    /**
+     * @param {boolean} value
+     */
+    async function setFriendNumberRemap(value) {
+        const userId = userStore.currentUser.id;
+        if (!userId) {
+            return;
+        }
+        await configRepository.setBool(`VRCX_friendNumberRemap_${userId}`, value);
+        friendNumberRemap.value = value;
+    }
+
+    /**
+     * @param {string} userId
+     * @param {string} createdAt
+     */
+    function setFriendAddedAt(userId, createdAt) {
+        friendAddedAt.set(userId, createdAt);
+    }
+
+    async function loadFriendNumberDisplay(userId) {
+        const [remap, firstFriendLogs] = await Promise.all([
+            configRepository.getBool(`VRCX_friendNumberRemap_${userId}`, false),
+            database.getFriendLogFirstAddedAt()
+        ]);
+        if (userStore.currentUser.id !== userId) {
+            return;
+        }
+        friendAddedAt.clear();
+        for (const entry of firstFriendLogs) {
+            friendAddedAt.set(entry.userId, entry.createdAt);
+        }
+        friendNumberRemap.value = remap;
+    }
 
     const localFavoriteFriends = reactive(new Set());
     const sortedFriends = shallowRef([]);
@@ -353,7 +404,9 @@ export const useFriendStore = defineStore('Friend', () => {
             sortedFriends.value = [];
             pendingSortedFriendsRebuild = false;
             state.friendNumber = 0;
+            friendNumberRemap.value = false;
             friendLog.clear();
+            friendAddedAt.clear();
             friendLogTable.value.data = [];
             groupStore.clearGroupInstances();
             onlineFriendCount.value = 0;
@@ -878,6 +931,7 @@ export const useFriendStore = defineStore('Friend', () => {
      * @returns {Promise<void>}
      */
     async function initFriendLog(currentUser) {
+        await loadFriendNumberDisplay(currentUser.id);
         refreshFriendsStatus(currentUser);
         const sqlValues = [];
         const friends = await refreshFriends();
@@ -918,6 +972,7 @@ export const useFriendStore = defineStore('Friend', () => {
      */
     async function getFriendLog(currentUser) {
         let friend;
+        await loadFriendNumberDisplay(currentUser.id);
         state.friendNumber = await configRepository.getInt(`VRCX_friendNumber_${currentUser.id}`, 0);
         const maxFriendLogNumber = await database.getMaxFriendLogNumber();
         if (state.friendNumber < maxFriendLogNumber) {
@@ -1291,6 +1346,10 @@ export const useFriendStore = defineStore('Friend', () => {
         onlineFriendCount,
         friendLog,
         friendLogTable,
+        friendNumberRemap,
+        getFriendNumber,
+        setFriendNumberRemap,
+        setFriendAddedAt,
         pendingOfflineMap,
         pendingOfflineDelay,
 

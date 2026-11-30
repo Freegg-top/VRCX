@@ -4,7 +4,8 @@ import { buildCloudConnectionMap, getMyCloudConnections, invalidateMyCloudConnec
 
 const mocks = vi.hoisted(() => ({
     currentUser: { id: 'usr_me' },
-    getUserConnections: vi.fn()
+    getUserConnections: vi.fn(),
+    getIsolatedUserIds: vi.fn()
 }));
 
 vi.mock('@/services/dlcxApi', () => ({
@@ -13,6 +14,10 @@ vi.mock('@/services/dlcxApi', () => ({
 
 vi.mock('@/stores', () => ({
     useUserStore: () => ({ currentUser: mocks.currentUser })
+}));
+
+vi.mock('@/services/dlcxUserCardData', () => ({
+    getIsolatedUserIds: mocks.getIsolatedUserIds
 }));
 
 describe('dlcxUserData.buildCloudConnectionMap', () => {
@@ -52,6 +57,7 @@ describe('dlcxUserData.getMyCloudConnections', () => {
         invalidateMyCloudConnections();
         mocks.currentUser.id = 'usr_me';
         mocks.getUserConnections.mockReset();
+        mocks.getIsolatedUserIds.mockReset().mockResolvedValue(new Set());
     });
 
     test('requests the current user once and serves the map from the TTL cache', async () => {
@@ -82,6 +88,7 @@ describe('dlcxUserData.getMyCloudConnections', () => {
         const first = getMyCloudConnections();
         const second = getMyCloudConnections();
         expect(first).toBe(second);
+        await vi.waitFor(() => expect(resolveRequest).toBeTypeOf('function'));
         resolveRequest({ results: [] });
         await expect(second).resolves.toEqual(new Map());
         expect(mocks.getUserConnections).toHaveBeenCalledTimes(1);
@@ -138,5 +145,22 @@ describe('dlcxUserData.getMyCloudConnections', () => {
         const current = await getMyCloudConnections();
         expect([...current.keys()]).toEqual(['usr_new']);
         expect(mocks.getUserConnections).toHaveBeenCalledTimes(2);
+    });
+
+    test('filters isolated connections and fails closed when the list is unavailable', async () => {
+        mocks.getIsolatedUserIds.mockResolvedValue(new Set(['usr_blocked']));
+        mocks.getUserConnections.mockResolvedValue({
+            results: [
+                { other_id: 'usr_visible', co_seen_count: 2 },
+                { other_id: 'usr_blocked', co_seen_count: 9 }
+            ]
+        });
+        const connections = await getMyCloudConnections();
+        expect([...connections.keys()]).toEqual(['usr_visible']);
+
+        invalidateMyCloudConnections();
+        mocks.getIsolatedUserIds.mockResolvedValueOnce(null);
+        await expect(getMyCloudConnections()).resolves.toBeNull();
+        expect(mocks.getUserConnections).toHaveBeenCalledTimes(1);
     });
 });
