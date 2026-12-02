@@ -72,7 +72,7 @@
         :key="userId"
         :user-id="userId"
         :available="dlcxAvailable"
-        @remove="removeCloudLookupTarget" />
+        @remove="handleRemoveTarget" />
     </div>
   </div>
 </template>
@@ -82,18 +82,20 @@
   import { storeToRefs } from 'pinia';
   import { useRouter } from 'vue-router';
   import { useI18n } from 'vue-i18n';
+  import { toast } from 'vue-sonner';
   import { Cloud, KeyRound, Plus } from 'lucide-vue-next';
 
   import { Button } from '../../components/ui/button';
   import { Label } from '../../components/ui/label';
   import { isDLCXLicenseAvailable } from '../../services/dlcxUserCardData';
-  import { useDLCXSettingsStore } from '../../stores';
+  import { useDLCXSettingsStore, useUserStore } from '../../stores';
   import PlayerInput from '../Settings/components/PlayerInput.vue';
   import CloudLookupTargetCard from './CloudLookupTargetCard.vue';
 
   const { t } = useI18n();
   const router = useRouter();
   const dlcxSettingsStore = useDLCXSettingsStore();
+  const userStore = useUserStore();
   const { licenseKey, licenseStatus, cloudLookupTargets } = storeToRefs(dlcxSettingsStore);
   const { addCloudLookupTarget, removeCloudLookupTarget } = dlcxSettingsStore;
   const playerInput = ref('');
@@ -115,5 +117,14 @@
 
   function openDLCXSettings() {
     router.push({ name: 'settings', query: { tab: 'dlcx' } });
+  }
+
+  /**
+   * @param {string} userId
+   */
+  function handleRemoveTarget(userId) {
+    const name = userStore.cachedUsers?.get(userId)?.displayName || userId;
+    removeCloudLookupTarget(userId);
+    toast.success(t('view.feed.cloud_lookup.removed_toast', { name }));
   }
 </script>

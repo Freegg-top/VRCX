@@ -35,6 +35,9 @@ vi.mock('../../../stores', () => ({
     cloudLookupTargets: state.cloudLookupTargets,
     addCloudLookupTarget: state.addCloudLookupTarget,
     removeCloudLookupTarget: state.removeCloudLookupTarget
+  }),
+  useUserStore: () => ({
+    cachedUsers: new Map()
   })
 }));
 vi.mock('../../../components/ui/button', () => ({

@@ -5,16 +5,8 @@
     class="min-w-0 flex-col items-stretch gap-0 overflow-hidden p-0"
     :data-testid="`cloud-lookup-target-${userId}`">
     <div
-      class="x-hover-list hover:bg-muted flex min-w-0 cursor-pointer flex-wrap items-start rounded-md px-3 py-3"
-      role="button"
-      tabindex="0"
-      :aria-expanded="expanded"
-      :aria-controls="historyContentId"
-      :aria-label="t('view.feed.cloud_lookup.recent_activity')"
-      :data-testid="`cloud-lookup-target-toggle-${userId}`"
-      @click="toggleHistory"
-      @keydown.enter.prevent="toggleHistory"
-      @keydown.space.prevent="toggleHistory">
+      class="flex min-w-0 flex-wrap items-start rounded-md px-3 py-3"
+      :data-testid="`cloud-lookup-target-header-${userId}`">
       <div class="flex min-w-0 flex-1 items-start gap-3">
         <ItemMedia class="size-10 flex-none">
           <button
@@ -85,13 +77,9 @@
           class="size-8 px-0"
           :aria-label="t('view.feed.cloud_lookup.remove_target', { name: displayName })"
           :data-testid="`cloud-lookup-remove-${userId}`"
-          @click.stop="$emit('remove', userId)">
+          @click.stop="confirmRemove">
           <X class="size-4" />
         </Button>
-        <ChevronDown
-          class="text-muted-foreground size-4 shrink-0 transition-transform duration-200"
-          :class="{ 'rotate-180': expanded }"
-          aria-hidden="true" />
       </ItemActions>
     </div>
 
@@ -120,27 +108,43 @@
       {{ t('view.feed.cloud_lookup.search_cancelled') }}
     </p>
 
-    <div v-show="expanded" :id="historyContentId" class="min-w-0 px-3 pb-3">
-      <div class="border-t pt-3">
-        <p
-          v-if="!available"
-          class="text-muted-foreground mb-3 text-xs"
-          role="status"
-          :data-testid="`cloud-lookup-history-unauthorized-${userId}`">
-          {{ t('view.feed.cloud_lookup.license_required_description') }}
-        </p>
-        <div class="mb-3 flex min-w-0 items-center justify-between gap-2">
-          <h3 class="flex min-w-0 items-center gap-2 text-xs font-medium">
-            <History class="size-3.5 shrink-0" />
-            <span class="truncate">{{ t('view.feed.cloud_lookup.recent_activity') }}</span>
-          </h3>
-          <span
-            v-if="historyInitialized"
-            class="text-muted-foreground max-w-32 truncate whitespace-nowrap font-mono text-xs"
-            :data-testid="`cloud-lookup-history-count-${userId}`">
-            {{ t('view.feed.cloud_lookup.history_loaded', { count: historyEntries.length }) }}
-          </span>
-        </div>
+    <div class="border-t" :data-testid="`cloud-lookup-history-section-${userId}`">
+      <div
+        class="x-hover-list hover:bg-muted flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2.5"
+        role="button"
+        tabindex="0"
+        :aria-expanded="expanded"
+        :aria-controls="historyContentId"
+        :aria-label="t('view.feed.cloud_lookup.recent_activity')"
+        :data-testid="`cloud-lookup-target-toggle-${userId}`"
+        @click="toggleHistory"
+        @keydown.enter.prevent="toggleHistory"
+        @keydown.space.prevent="toggleHistory">
+        <History class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+        <h3 class="min-w-0 flex-1 truncate text-sm font-medium">
+          {{ t('view.feed.cloud_lookup.recent_activity') }}
+        </h3>
+        <span
+          v-if="historyInitialized"
+          class="text-muted-foreground max-w-32 truncate whitespace-nowrap font-mono text-xs"
+          :data-testid="`cloud-lookup-history-count-${userId}`">
+          {{ t('view.feed.cloud_lookup.history_loaded', { count: historyEntries.length }) }}
+        </span>
+        <ChevronDown
+          class="text-muted-foreground size-4 shrink-0 transition-transform duration-200"
+          :class="{ 'rotate-180': expanded }"
+          aria-hidden="true" />
+      </div>
+
+      <div v-show="expanded" :id="historyContentId" class="min-w-0 px-3 pb-3">
+        <div class="pt-1">
+          <p
+            v-if="!available"
+            class="text-muted-foreground mb-3 text-xs"
+            role="status"
+            :data-testid="`cloud-lookup-history-unauthorized-${userId}`">
+            {{ t('view.feed.cloud_lookup.license_required_description') }}
+          </p>
 
         <section
           v-if="previousNames.length"
@@ -317,6 +321,136 @@
               : t('view.feed.cloud_lookup.load_more')
           }}
         </Button>
+        </div>
+      </div>
+    </div>
+
+    <div class="border-t" :data-testid="`cloud-lookup-companions-section-${userId}`">
+      <div
+        class="x-hover-list hover:bg-muted flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2.5"
+        role="button"
+        tabindex="0"
+        :aria-expanded="companionsExpanded"
+        :aria-controls="companionsContentId"
+        :aria-label="t('view.feed.cloud_lookup.companions_title')"
+        :data-testid="`cloud-lookup-companions-toggle-${userId}`"
+        @click="toggleCompanions"
+        @keydown.enter.prevent="toggleCompanions"
+        @keydown.space.prevent="toggleCompanions">
+        <Users class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+        <h3 class="min-w-0 flex-1 truncate text-sm font-medium">
+          {{ t('view.feed.cloud_lookup.companions_title') }}
+        </h3>
+        <ChevronDown
+          class="text-muted-foreground size-4 shrink-0 transition-transform duration-200"
+          :class="{ 'rotate-180': companionsExpanded }"
+          aria-hidden="true" />
+      </div>
+
+      <div v-show="companionsExpanded" :id="companionsContentId" class="min-w-0 px-3 pb-3">
+        <p
+          v-if="!available"
+          class="text-muted-foreground mb-3 text-xs"
+          role="status"
+          :data-testid="`cloud-lookup-companions-unauthorized-${userId}`">
+          {{ t('view.feed.cloud_lookup.license_required_description') }}
+        </p>
+        <p
+          v-if="companionsLoading"
+          class="text-muted-foreground flex items-center gap-2 text-sm"
+          role="status"
+          :data-testid="`cloud-lookup-companions-loading-${userId}`">
+          <LoaderCircle class="size-4 animate-spin" />
+          {{ t('view.feed.cloud_lookup.companions_loading') }}
+        </p>
+        <template v-else-if="companionsInitialized && !companionsIsolationBlocked">
+          <p
+            v-if="companions.length === 0"
+            class="text-muted-foreground text-sm"
+            :data-testid="`cloud-lookup-companions-empty-${userId}`">
+            {{ t('view.feed.cloud_lookup.companions_empty') }}
+          </p>
+          <ol v-else class="flex min-w-0 flex-col gap-2">
+            <li
+              v-for="companion in companions"
+              :key="companion.other_id"
+              class="min-w-0 rounded-md border p-2"
+              :data-testid="`cloud-lookup-companions-entry-${companion.other_id}`">
+              <details class="group min-w-0 text-xs">
+                <summary class="flex min-w-0 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+                  <button
+                    type="button"
+                    class="size-7 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :aria-label="t('view.feed.cloud_lookup.open_profile', { name: companionName(companion) })"
+                    :data-testid="`cloud-lookup-companions-avatar-${companion.other_id}`"
+                    @click.stop.prevent="openCompanion(companion)">
+                    <Avatar class="size-full">
+                      <AvatarImage v-if="companion.avatar_url" :src="companion.avatar_url" loading="lazy" />
+                      <AvatarFallback>{{ companionInitial(companion) }}</AvatarFallback>
+                    </Avatar>
+                  </button>
+                  <button
+                    type="button"
+                    class="min-w-0 flex-1 truncate text-left font-medium hover:underline"
+                    :data-testid="`cloud-lookup-companions-name-${companion.other_id}`"
+                    @click.stop.prevent="openCompanion(companion)">
+                    {{ companionName(companion) }}
+                  </button>
+                  <span class="text-muted-foreground shrink-0">
+                    {{ t('view.feed.cloud_lookup.companions_co_seen', { count: companion.co_seen_count || 0 }) }}
+                  </span>
+                  <time
+                    class="text-muted-foreground shrink-0 font-mono tabular-nums"
+                    :datetime="companion.last_seen || undefined"
+                    :data-testid="`cloud-lookup-companions-last-seen-${companion.other_id}`">
+                    {{
+                      t('view.feed.cloud_lookup.companions_last_seen', {
+                        time: formatTime(companion.last_seen) || '—'
+                      })
+                    }}
+                  </time>
+                  <ChevronRight
+                    class="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-open:rotate-90"
+                    aria-hidden="true" />
+                </summary>
+                <dl class="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div class="min-w-0">
+                    <dt class="text-muted-foreground">{{ t('view.feed.cloud_lookup.instance') }}</dt>
+                    <dd
+                      class="break-all font-mono"
+                      :data-testid="`cloud-lookup-companions-instance-${companion.other_id}`">
+                      {{ companion.instance_id || '—' }}
+                    </dd>
+                  </div>
+                  <div class="min-w-0">
+                    <dt class="text-muted-foreground">
+                      {{
+                        t('view.feed.cloud_lookup.companions_first_seen', {
+                          time: formatTime(companion.first_seen) || '—'
+                        })
+                      }}
+                    </dt>
+                  </div>
+                </dl>
+              </details>
+            </li>
+          </ol>
+        </template>
+        <div
+          v-if="companionsErrorKind"
+          class="mt-3 flex flex-col items-start gap-2 rounded-md border border-destructive/40 p-3"
+          role="alert"
+          :data-testid="`cloud-lookup-companions-error-${userId}`">
+          <p class="text-sm">{{ t('view.feed.cloud_lookup.companions_error') }}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            :disabled="companionsLoading"
+            :data-testid="`cloud-lookup-companions-retry-${userId}`"
+            @click.stop="retryCompanions">
+            {{ t('view.feed.cloud_lookup.retry') }}
+          </Button>
+        </div>
       </div>
     </div>
   </Item>
@@ -328,7 +462,16 @@
   import { useI18n } from 'vue-i18n';
   import { toast } from 'vue-sonner';
   import dayjs from 'dayjs';
-  import { ChevronDown, Cloud, History, LoaderCircle, User, X } from 'lucide-vue-next';
+  import {
+    ChevronDown,
+    ChevronRight,
+    Cloud,
+    History,
+    LoaderCircle,
+    User,
+    Users,
+    X
+  } from 'lucide-vue-next';
 
   import Location from '../../components/Location.vue';
   import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
@@ -347,9 +490,11 @@
     createSearch,
     getLicenseInfo,
     getSearchStatus,
+    getUserConnections,
     getUserHistory
   } from '../../services/dlcxApi';
   import { normalizeDlcxHistory } from '../../services/dlcxHistory';
+  import { getIsolatedUserIds } from '../../services/dlcxUserCardData';
   import { languageClass } from '../../shared/utils';
   import { useAppearanceSettingsStore, useModalStore, useUserStore } from '../../stores';
 
@@ -362,7 +507,7 @@
     userId: { type: String, required: true },
     available: { type: Boolean, default: false }
   });
-  defineEmits(['remove']);
+  const emit = defineEmits(['remove']);
 
   const { t } = useI18n();
   const modalStore = useModalStore();
@@ -390,6 +535,13 @@
   const searchErrorKind = ref('');
   const quotaLoading = ref(false);
   const searchCanResume = ref(false);
+  const companionsExpanded = ref(false);
+  const companions = ref([]);
+  const companionsInitialized = ref(false);
+  const companionsLoading = ref(false);
+  const companionsErrorKind = ref('');
+  const companionsIsolationBlocked = ref(false);
+  let companionsVersion = 0;
   let pollRetryAttempt = 0;
   let pollInFlight = false;
   let historyVersion = 0;
@@ -399,6 +551,7 @@
   let pageActive = true;
 
   const historyContentId = `cloud-lookup-history-${props.userId}`;
+  const companionsContentId = `cloud-lookup-companions-${props.userId}`;
   const cachedUser = computed(() => userStore.cachedUsers?.get(props.userId));
   const displayName = computed(
     () =>
@@ -630,6 +783,88 @@
     if (expanded.value && props.available && !historyInitialized.value && !historyLoading.value) {
       void loadInitialHistory();
     }
+  }
+
+  function isCompanionsCurrent(version) {
+    return pageActive && companionsVersion === version;
+  }
+
+  async function loadCompanions() {
+    if (!props.available || companionsLoading.value) return;
+    const version = companionsVersion;
+    companionsLoading.value = true;
+    companionsErrorKind.value = '';
+    try {
+      // fail-closed: 隔离名单不可知 (null) 时完全不渲染同行数据
+      const isolatedIds = await getIsolatedUserIds();
+      if (!isCompanionsCurrent(version)) return;
+      if (isolatedIds === null) {
+        companions.value = [];
+        companionsIsolationBlocked.value = true;
+        companionsInitialized.value = true;
+        return;
+      }
+      const payload = await getUserConnections(props.userId, 200);
+      if (!isCompanionsCurrent(version)) return;
+      const rows = Array.isArray(payload?.results) ? payload.results : [];
+      companionsIsolationBlocked.value = false;
+      companions.value = rows
+        .filter(
+          (row) => row?.other_id && !isolatedIds.has(String(row.other_id).trim().toLowerCase())
+        )
+        .slice()
+        .sort((a, b) => (Number(b.co_seen_count) || 0) - (Number(a.co_seen_count) || 0));
+      companionsInitialized.value = true;
+    } catch (error) {
+      if (!isCompanionsCurrent(version)) return;
+      companionsErrorKind.value = error?.kind || 'server';
+    } finally {
+      if (isCompanionsCurrent(version)) companionsLoading.value = false;
+    }
+  }
+
+  function retryCompanions() {
+    void loadCompanions();
+  }
+
+  function toggleCompanions() {
+    companionsExpanded.value = !companionsExpanded.value;
+    if (
+      companionsExpanded.value &&
+      props.available &&
+      !companionsInitialized.value &&
+      !companionsLoading.value
+    ) {
+      void loadCompanions();
+    }
+  }
+
+  function companionName(companion) {
+    return String(companion?.display_name || '').trim() || companion?.other_id || '';
+  }
+
+  function companionInitial(companion) {
+    return companionName(companion).charAt(0).toUpperCase() || '?';
+  }
+
+  function openCompanion(companion) {
+    if (companion?.other_id) showUserDialog(companion.other_id);
+  }
+
+  async function confirmRemove() {
+    const name = displayName.value;
+    try {
+      const { ok } = await modalStore.confirm({
+        title: t('view.feed.cloud_lookup.remove_confirm_title'),
+        description: t('view.feed.cloud_lookup.remove_confirm_description', { name }),
+        confirmText: t('view.feed.cloud_lookup.remove_target', { name }),
+        destructive: true
+      });
+      if (!ok) return;
+    } catch {
+      return;
+    }
+    emit('remove', props.userId);
   }
 
   function resumeActiveSearch() {
@@ -912,15 +1147,18 @@
       if (!available) {
         historyVersion++;
         searchVersion++;
+        companionsVersion++;
         clearPollTimer();
         canonicalRefreshPending = false;
         historyLoading.value = false;
         loadingMore.value = false;
         quotaLoading.value = false;
+        companionsLoading.value = false;
         return;
       }
       if (pageActive) {
         if (expanded.value) void loadInitialHistory();
+        if (companionsExpanded.value && companionsInitialized.value) void loadCompanions();
         resumeActiveSearch();
       }
     }
@@ -930,6 +1168,7 @@
     pageActive = true;
     if (!props.available) return;
     if (expanded.value || historyInitialized.value) void loadInitialHistory();
+    if (companionsExpanded.value && companionsInitialized.value) void loadCompanions();
     resumeActiveSearch();
   });
 
@@ -937,17 +1176,20 @@
     pageActive = false;
     historyVersion++;
     searchVersion++;
+    companionsVersion++;
     clearPollTimer();
     canonicalRefreshPending = false;
     historyLoading.value = false;
     loadingMore.value = false;
     quotaLoading.value = false;
+    companionsLoading.value = false;
   });
 
   onBeforeUnmount(() => {
     pageActive = false;
     historyVersion++;
     searchVersion++;
+    companionsVersion++;
     clearPollTimer();
   });
 </script>

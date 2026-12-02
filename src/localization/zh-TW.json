@@ -387,7 +387,17 @@
         "archive_offline": "冷歸檔目前離線，仍展示已取得的記錄。",
         "network_error": "無法連線雲端服務，請檢查網路後重試。",
         "authorization_error": "雲端授權缺失、無效或已過期，請檢查 DLCX 設定後重試。",
-        "query_error": "雲端歷史載入失敗，已有記錄會保留，可重試。"
+        "query_error": "雲端歷史載入失敗，已有記錄會保留，可重試。",
+        "companions_title": "高頻同行玩家",
+        "companions_co_seen": "同處 {count} 次",
+        "companions_last_seen": "最後同處 {time}",
+        "companions_loading": "載入中…",
+        "companions_empty": "暫無雲端同行資料",
+        "companions_error": "載入失敗",
+        "companions_first_seen": "首次同處 {time}",
+        "remove_confirm_title": "移除雲端查詢目標",
+        "remove_confirm_description": "確定移除對 {name} 的雲端查詢嗎？移除後不再顯示其雲端活動與同行資料。本地雲端觀測資料不受影響。",
+        "removed_toast": "已移除 {name} 的雲端查詢"
       },
       "mutual_and": " 與 ",
       "mutual_friendship_end_predicate": " 不再是好友",
@@ -661,7 +671,10 @@
     },
     "friend_network": {
       "cloud_badge": "雲端",
-      "cloud_seen": "雲端同處 {count} 次"
+      "cloud_seen": "雲端同處 {count} 次",
+      "cloud_predict_badge": "雲端預測",
+      "cloud_predict_note": "雲端預測好友來自對齊玩家所在房間的雲端觀測：與該好友同處一個房間的次數越多，越可能也是好友。資料僅供參考。",
+      "cloud_predict_last": "最後同處 {time}"
     },
     "friend_groups": {
       "page_info": "第 {page} / {total} 頁",

@@ -7,6 +7,9 @@
             <p class="text-muted-foreground text-sm">
                 {{ t('view.friend_network.description') }}
             </p>
+            <p class="text-muted-foreground max-w-3xl text-xs">
+                {{ t('view.friend_network.cloud_predict_note') }}
+            </p>
         </div>
 
         <div class="flex flex-col gap-3 rounded-lg border p-4">
@@ -112,9 +115,18 @@
                         @click="openUserDialog(item.row.userId)">
                         <ItemMedia class="relative size-10">
                             <Avatar class="size-full">
-                                <AvatarImage :src="userImage(item.display, true)" loading="lazy" />
+                                <AvatarImage
+                                    :src="
+                                        item.row.cloudPrediction
+                                            ? item.row.avatarUrl || userImage(item.display, true)
+                                            : userImage(item.display, true)
+                                    "
+                                    loading="lazy" />
                                 <AvatarFallback>
-                                    <User class="text-muted-foreground size-5" />
+                                    <template v-if="item.row.cloudPrediction">
+                                        {{ item.display.displayName?.charAt(0) || item.row.userId.charAt(0) }}
+                                    </template>
+                                    <User v-else class="text-muted-foreground size-5" />
                                 </AvatarFallback>
                             </Avatar>
                             <IconFrame :icon-frame="item.display.iconFrame" />
@@ -143,7 +155,14 @@
                                     :class="languageClass(language.key)"
                                     :title="language.value" />
                                 <Badge
-                                    v-if="item.row.cloud"
+                                    v-if="item.row.cloudPrediction"
+                                    variant="outline"
+                                    class="shrink-0 gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                    <Sparkles class="size-3" />
+                                    {{ t('view.friend_network.cloud_predict_badge') }}
+                                </Badge>
+                                <Badge
+                                    v-else-if="item.row.cloud"
                                     variant="outline"
                                     class="shrink-0 border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
                                     {{ t('view.friend_network.cloud_badge') }}
@@ -209,7 +228,7 @@
     import { useI18n } from 'vue-i18n';
 
     import dayjs from 'dayjs';
-    import { CheckIcon, User } from 'lucide-vue-next';
+    import { CheckIcon, Sparkles, User } from 'lucide-vue-next';
 
     import IconFrame from '../../components/IconFrame.vue';
     import { Badge } from '../../components/ui/badge';
@@ -226,11 +245,13 @@
     } from '../../components/ui/pagination';
     import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
     import { VirtualCombobox } from '../../components/ui/virtual-combobox';
-    import { useAppearanceSettingsStore, useFriendStore, useUserStore } from '../../stores';
+    import { useAppearanceSettingsStore, useDLCXSettingsStore, useFriendStore, useUserStore } from '../../stores';
     import { useModalStore } from '../../stores/modal';
     import { showUserDialog } from '../../coordinators/userCoordinator';
     import { watchState } from '../../services/watchState';
-    import { getMyCloudConnections, invalidateMyCloudConnections } from '../../services/dlcxUserData';
+    import { getUserConnections } from '../../services/dlcxApi';
+    import { getIsolatedUserIds, isDLCXLicenseAvailable } from '../../services/dlcxUserCardData';
+    import { buildCloudConnectionMap, getMyCloudConnections, invalidateMyCloudConnections } from '../../services/dlcxUserData';
     import {
         forceRefreshAnalysis,
         getMetUsers,
@@ -244,11 +265,18 @@
     import { createRateLimiter } from '../../shared/utils/throttle';
     import { useUserDisplay } from '../../composables/useUserDisplay';
     import { languageClass } from '../../shared/utils';
-    import { mergeCloudIntoMetPool } from './friendNetworkCloud';
+    import { buildCloudPredictionRows, mergeCloudIntoMetPool } from './friendNetworkCloud';
 
     const { t } = useI18n();
 
+    const CLOUD_PREDICTION_TTL_MS = 10 * 60 * 1000;
+    const cloudPredictionCache = new Map();
+    const cloudPredictionPending = new Map();
+    let cloudPredictionCacheGeneration = 0;
+
     const { friends } = storeToRefs(useFriendStore());
+    const dlcxSettingsStore = useDLCXSettingsStore();
+    const cloudPredictionsAvailable = computed(() => isDLCXLicenseAvailable(dlcxSettingsStore));
     const isFriendsLoaded = computed(() => watchState.isFriendsLoaded);
     const appearanceSettingsStore = useAppearanceSettingsStore();
     const userStore = useUserStore();
@@ -261,7 +289,9 @@
     const metLoading = ref(false);
     const localMetList = ref([]);
     const cloudConnections = ref(null);
+    const cloudPredictionData = ref(null);
     let cloudRequestVersion = 0;
+    let cloudPredictionRequestVersion = 0;
 
     const knownFriendIds = computed(() => {
         const ids = new Set();
@@ -308,7 +338,7 @@
         return friend?.displayName || '';
     });
 
-    const queryResult = computed(() => {
+    const localQueryResult = computed(() => {
         if (!metLoaded.value || !selectedFriendId.value) {
             return [];
         }
@@ -326,6 +356,21 @@
         }
         return result;
     });
+
+    const cloudPredictionRows = computed(() => {
+        const data = cloudPredictionData.value;
+        if (!data || data.friendId !== selectedFriendId.value) {
+            return [];
+        }
+        return buildCloudPredictionRows(data.connections, {
+            isolatedIds: data.isolatedIds,
+            knownFriendIds: knownFriendIds.value,
+            localRows: localQueryResult.value,
+            selectedFriendId: selectedFriendId.value
+        });
+    });
+
+    const queryResult = computed(() => [...localQueryResult.value, ...cloudPredictionRows.value]);
 
     const totalPage = computed(() => Math.max(1, Math.ceil(queryResult.value.length / pageSize.value)));
 
@@ -387,6 +432,21 @@
      * @param user
      */
     function metSubLabel(user) {
+        if (user.cloudPrediction) {
+            const parts = [
+                t('view.friend_network.cloud_seen', {
+                    count: user.cloudPrediction.count
+                })
+            ];
+            if (user.cloudPrediction.lastSeen) {
+                parts.push(
+                    t('view.friend_network.cloud_predict_last', {
+                        time: dayjs(user.cloudPrediction.lastSeen).format('YYYY-MM-DD HH:mm')
+                    })
+                );
+            }
+            return parts.join(' · ');
+        }
         const parts = [];
         if (user.isOwner) {
             parts.push(t('view.friend_network.owner_signal'));
@@ -421,6 +481,71 @@
                 cloudConnections.value = connections;
             }
         });
+    }
+
+    function getFriendCloudConnections(friendId) {
+        const cached = cloudPredictionCache.get(friendId);
+        if (cached && Date.now() - cached.fetchedAt < CLOUD_PREDICTION_TTL_MS) {
+            return Promise.resolve(cached.connections);
+        }
+        const pending = cloudPredictionPending.get(friendId);
+        if (pending) {
+            return pending;
+        }
+        const generation = cloudPredictionCacheGeneration;
+        const request = getUserConnections(friendId, 200)
+            .then((payload) => {
+                const connections = buildCloudConnectionMap(payload);
+                if (generation === cloudPredictionCacheGeneration) {
+                    cloudPredictionCache.set(friendId, {
+                        connections,
+                        fetchedAt: Date.now()
+                    });
+                }
+                return connections;
+            })
+            .catch((error) => {
+                console.error('[friend-network] failed to load cloud predictions:', friendId, error);
+                return null;
+            });
+        cloudPredictionPending.set(friendId, request);
+        request.finally(() => {
+            if (cloudPredictionPending.get(friendId) === request) {
+                cloudPredictionPending.delete(friendId);
+            }
+        });
+        return request;
+    }
+
+    async function loadCloudPredictions(friendId) {
+        const version = ++cloudPredictionRequestVersion;
+        cloudPredictionData.value = null;
+        if (!metLoaded.value || !friendId || !cloudPredictionsAvailable.value) {
+            return;
+        }
+        try {
+            const [connections, isolatedIds] = await Promise.all([
+                getFriendCloudConnections(friendId),
+                getIsolatedUserIds()
+            ]);
+            if (version === cloudPredictionRequestVersion && selectedFriendId.value === friendId) {
+                cloudPredictionData.value =
+                    connections && isolatedIds ? { friendId, connections, isolatedIds } : null;
+            }
+        } catch (error) {
+            console.error('[friend-network] failed to validate cloud predictions:', friendId, error);
+        }
+    }
+
+    watch([selectedFriendId, metLoaded, cloudPredictionsAvailable], ([friendId]) => {
+        loadCloudPredictions(friendId);
+    });
+
+    function invalidateCloudPredictions() {
+        cloudPredictionCacheGeneration++;
+        cloudPredictionCache.clear();
+        cloudPredictionPending.clear();
+        cloudPredictionData.value = null;
     }
 
     async function loadMetUsers() {
@@ -495,7 +620,9 @@
         }
         cloudConnections.value = null;
         invalidateMyCloudConnections();
+        invalidateCloudPredictions();
         await loadMetUsers();
+        loadCloudPredictions(selectedFriendId.value);
         forceRefreshAnalysis(localMetList.value.map((user) => user.userId));
     }
 
@@ -505,6 +632,8 @@
             if (!loggedIn) {
                 cloudRequestVersion++;
                 cloudConnections.value = null;
+                cloudPredictionRequestVersion++;
+                invalidateCloudPredictions();
             }
         }
     );

@@ -402,7 +402,17 @@
         "archive_offline": "The cold archive is offline; currently available records are still shown.",
         "network_error": "The cloud service could not be reached. Check your connection and retry.",
         "authorization_error": "Cloud authorization is missing, invalid, or expired. Check DLCX settings and retry.",
-        "query_error": "Cloud history could not be loaded. Existing records are preserved; you can retry."
+        "query_error": "Cloud history could not be loaded. Existing records are preserved; you can retry.",
+        "companions_title": "Frequent companions",
+        "companions_co_seen": "Co-seen {count} times",
+        "companions_last_seen": "Last seen together {time}",
+        "companions_loading": "Loading companions...",
+        "companions_empty": "No cloud companion data yet.",
+        "companions_error": "Companions could not be loaded. You can retry.",
+        "companions_first_seen": "First seen together {time}",
+        "remove_confirm_title": "Remove cloud lookup target?",
+        "remove_confirm_description": "Remove cloud lookup for {name}? Their cloud activity and companion data will no longer be shown here. Local cloud observation data is unaffected.",
+        "removed_toast": "Removed cloud lookup for {name}"
       },
       "group_change_joined": "Joined group",
       "group_change_left": "Left group",
@@ -1690,13 +1700,16 @@
       "met_pool_count": "{count} players met",
       "met_analyzed": "Analyzed {done}/{total}",
       "met_need_pool": "Load met players first, then pick a friend.",
-      "metfof_summary": "Friends of {name} that you have met: {total}",
+      "metfof_summary": "Local and cloud-predicted friends of {name}: {total}",
       "metfof_empty": "No results analyzed yet. The analysis progresses over time, please check back in a moment.",
       "page_size": "Per page",
       "page_info": "Page {page} / {total}",
       "owner_signal": "Instance host",
       "cloud_badge": "Cloud",
-      "cloud_seen": "Cloud: {count} times together"
+      "cloud_seen": "Cloud: {count} times together",
+      "cloud_predict_badge": "Cloud prediction",
+      "cloud_predict_note": "Cloud-predicted friends come from cloud observations of rooms shared with this friend. The more often a player shares a room with them, the more likely they are also a friend. This data is for reference only.",
+      "cloud_predict_last": "Last together: {time}"
     },
     "friend_groups": {
       "header": "Friends in Groups",
