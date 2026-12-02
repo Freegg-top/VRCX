@@ -16,6 +16,7 @@ export function createBaseDefaultNavLayout(t) {
         { type: 'item', key: 'friends-locations' },
         { type: 'item', key: 'game-log' },
         { type: 'item', key: 'player-list' },
+        { type: 'item', key: 'explore-instances' },
         {
             type: 'folder',
             id: DLC_NAV_FOLDER_ID,
