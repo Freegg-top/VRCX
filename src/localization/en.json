@@ -91,7 +91,8 @@
     "friend_worlds": "Friends' Worlds",
     "dlc": "DLC",
     "watched_users": "Watch List",
-    "cloud_lookup": "Cloud Lookup"
+    "cloud_lookup": "Cloud Lookup",
+    "explore_instances": "Explore Instances"
   },
   "nav_menu": {
     "freegg": "Visit FREEGG",
@@ -607,7 +608,8 @@
         "invite": "Invite",
         "decline": "Decline",
         "delete_log": "Delete log",
-        "decline_with_message": "Decline with message"
+        "decline_with_message": "Decline with message",
+        "open_moderation": "Open moderation"
       },
       "filters": {
         "requestInvite": "Request Invite",
@@ -836,7 +838,9 @@
         "blocked_groups": "Blocked Groups",
         "blocked_groups_description": "View and unblock groups you have blocked",
         "group_invites": "Group Invites",
-        "group_invites_description": "Accept, decline or block pending group invites"
+        "group_invites_description": "Accept, decline or block pending group invites",
+        "group_moderation": "Group Moderation",
+        "group_moderation_description": "Open moderation for groups you manage and see pending join requests"
       },
       "user": {
         "discord_names_description": "Find the Discord usernames of your VRChat friends",
@@ -904,7 +908,9 @@
         "purchase_history": "Purchase History",
         "purchase_history_description": "View items you have purchased from the VRChat store and marketplace",
         "info_push": "Info Push",
-        "info_push_description": "Browse VRChat info push announcements and content"
+        "info_push_description": "Browse VRChat info push announcements and content",
+        "set_avatar_tags": "Set Avatar Tags",
+        "set_avatar_tags_description": "Bulk edit content tags on your own avatars"
       }
     },
     "profile": {
@@ -1022,6 +1028,11 @@
           "header": "Onboarding Guide",
           "replay_label": "Replay the feature guide:",
           "replay_button": "Replay Guide"
+        },
+        "ingest": {
+          "header": "Instance Roster Upload (Beta)",
+          "enable": "Upload Public Instance Rosters",
+          "enable_description": "When enabled, you automatically contribute to public instance population statistics. Can be disabled at any time."
         }
       },
       "social": {
@@ -1360,7 +1371,18 @@
             "use_memo_nicknames": "Use Memo Nicknames for TTS",
             "play": "Play",
             "tts_test_placeholder": "Play Test TTS"
-          }
+          },
+          "notification_filter_description": "Choose which events show desktop, overlay and text-to-speech notifications",
+          "notification_alarm": "Notification Alarm",
+          "notification_alarm_sound": "Alarm Sound",
+          "notification_alarm_sound_default": "Default chime",
+          "notification_alarm_sound_browse": "Browse",
+          "notification_alarm_sound_reset": "Reset",
+          "notification_alarm_sound_preview": "Preview",
+          "notification_alarm_sound_stop": "Stop",
+          "notification_alarm_volume": "Alarm Volume",
+          "notification_alarm_sound_invalid": "Unsupported or invalid audio file (max 50 MB)",
+          "notification_alarm_description": "Play a chime and flash the taskbar icon for selected notifications, even while \"Do Not Disturb\" is enabled."
         }
       },
       "wrist_overlay": {
@@ -1733,6 +1755,12 @@
       "visits": "{count} visits",
       "col_last": "Last:",
       "show_more": "Show more"
+    },
+    "explore_instances": {
+      "refresh_tooltip": "Refresh",
+      "load_more": "Load more",
+      "no_results": "Nothing here right now",
+      "load_failed": "Failed to load this shelf"
     }
   },
   "dialog": {
@@ -2417,7 +2445,8 @@
         "block": "Block Group",
         "unblock": "Unblock Group",
         "unsubscribe_event": "Unsubscribe From Event Announcements",
-        "subscribe_event": "Subscribe To Event Announcements"
+        "subscribe_event": "Subscribe To Event Announcements",
+        "cancel_transfer": "Cancel Group Transfer"
       },
       "info": {
         "header": "Info",
@@ -2653,7 +2682,8 @@
       "self_invite": "Self invite",
       "game_running_warning": "Are you sure you want to launch a second VRChat instance?",
       "confirm_yes": "Yes",
-      "confirm_no": "No"
+      "confirm_no": "No",
+      "launch_options": "Launch options"
     },
     "launch_options": {
       "header": "VRChat Launch Options",
@@ -2662,7 +2692,8 @@
       "path_override": "VRChat Path Override",
       "vrchat_docs": "VRChat Docs",
       "unity_manual": "Unity Manual",
-      "save": "Save"
+      "save": "Save",
+      "last_launch_arguments": "Last VRChat Launch Arguments"
     },
     "invite": {
       "header": "Invite",
@@ -2932,11 +2963,28 @@
       "content_violence": "Violence",
       "content_adult": "Adult",
       "content_sex": "Sexual",
-      "custom_tags_placeholder": "Custom tags",
+      "custom_tags_placeholder": "Custom tags, comma separated",
       "select_all": "Select All",
       "select_none": "Select None",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "content_tags": "Content Tags",
+      "search_placeholder": "Search avatars",
+      "filter_all_status": "All Statuses",
+      "filter_public": "Public",
+      "filter_private": "Private",
+      "filter_all_tags": "All Tags",
+      "filter_untagged": "Untagged",
+      "filter_tagged": "Tagged",
+      "sort_by": "Sort by",
+      "sort_by_name": "Name",
+      "sort_by_update": "Updated",
+      "sort_by_uploaded": "Uploaded",
+      "selected_count": "{selected} / {total} selected",
+      "save_count": "Save ({count})",
+      "save_paused": "Saving paused due to an error. Remaining avatars are still selected, press Save to resume.",
+      "skipped_deleted": "Skipped {count} deleted avatar(s)",
+      "save_complete": "Updated tags on {count} avatar(s)"
     },
     "set_avatar_styles": {
       "header": "Set Avatar Styles",
@@ -3023,7 +3071,8 @@
       "friends": "Friends",
       "everyone": "Everyone",
       "reset": "Reset",
-      "close": "Close"
+      "close": "Close",
+      "alarm": "Notification Alarm"
     },
     "previous_instances": {
       "header": "Previous Instances",
@@ -3084,7 +3133,12 @@
       "import_bans_warning": "Do not import too many at once. This is a sensitive operation actively monitored and enforced by the official, use at your own risk!",
       "import_bans_placeholder": "Paste CSV or user IDs here (one per line)\nusr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
       "import_bans_start": "Import & Ban",
-      "import_bans_clear_errors": "Clear Errors"
+      "import_bans_clear_errors": "Clear Errors",
+      "date_range": "Date Range",
+      "date_range_limit": "Group audit logs only go back 6 month",
+      "date_range_none": "No date range selected",
+      "clear_user_filter": "Clear User Filter",
+      "group_history": "Group History"
     },
     "group_roles": {
       "header": "Manage Group Roles",
@@ -3342,6 +3396,10 @@
       "assign": "Assign",
       "remove": "Remove Link",
       "saving": "Saving..."
+    },
+    "group_moderation": {
+      "header": "Group Moderation",
+      "search_placeholder": "Search groups"
     }
   },
   "confirm": {
@@ -3383,7 +3441,8 @@
     "bulk_unfavorite_title": "Delete {count} favorites?",
     "restart_required_title": "Restart Required",
     "restart_now": "Restart Now",
-    "restart_later": "Later"
+    "restart_later": "Later",
+    "cancel_group_transfer": "Are you sure you want to cancel the pending transfer of this group?"
   },
   "prompt": {
     "totp": {
@@ -3669,7 +3728,8 @@
       "visibility_updated": "Group visibility updated",
       "subscription_updated": "Group subscription updated",
       "event_announcement_updated": "Group event announcements updated",
-      "transfer_requested": "Group transfer request sent"
+      "transfer_requested": "Group transfer request sent",
+      "transfer_cancelled": "Group transfer cancelled"
     },
     "invite": {
       "self_sent": "Self invite sent",

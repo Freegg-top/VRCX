@@ -470,7 +470,6 @@ export function useUserDialogCommands(
                         userId
                     });
                     handleSendFriendRequest(args);
-                    recordRecentAction(userId, 'Send Friend Request');
                 }
             },
             'Moderation Unblock': {
