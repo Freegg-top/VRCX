@@ -43,7 +43,8 @@ vi.mock('../../coordinators/groupCoordinator', () => ({
     showGroupDialog: (...args) => mocks.showGroupDialog(...args)
 }));
 
-vi.mock('../../shared/constants', () => ({
+vi.mock('../../shared/constants', async (importOriginal) => ({
+    ...(await importOriginal()),
     accessTypeLocaleKeyMap: {
         friends: 'dialog.world.instance.friends',
         groupPublic: 'dialog.world.instance.group_public',
@@ -52,7 +53,8 @@ vi.mock('../../shared/constants', () => ({
     regionLocaleKeyMap: {}
 }));
 
-vi.mock('../../shared/utils', () => ({
+vi.mock('../../shared/utils', async (importOriginal) => ({
+    ...(await importOriginal()),
     getGroupName: (...args) => mocks.getGroupName(...args),
     parseLocation: (...args) => mocks.parseLocation(...args)
 }));

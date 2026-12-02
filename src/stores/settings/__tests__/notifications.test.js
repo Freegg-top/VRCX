@@ -5,7 +5,8 @@ import { sharedFeedFiltersDefaults } from '../../../shared/constants';
 
 const configMock = vi.hoisted(() => ({
     getString: vi.fn(),
-    getBool: vi.fn((key, defaultValue) => Promise.resolve(defaultValue))
+    getBool: vi.fn((key, defaultValue) => Promise.resolve(defaultValue)),
+    getInt: vi.fn((key, defaultValue) => Promise.resolve(defaultValue))
 }));
 
 vi.mock('../../../services/config', () => ({

@@ -214,22 +214,21 @@ describe('InstanceActionBar.vue', () => {
     it('renders launch and invite buttons when invite-self is allowed', () => {
         mocks.currentUser.id = 'usr_other';
         const wrapper = mountBar({
-            showRefresh: false,
-            showHistory: false,
-            showInstanceInfo: false
+            onRefresh: null,
+            onHistory: null
         });
 
         expect(wrapper.findAll('[data-testid="btn"]')).toHaveLength(2);
         expect(wrapper.text()).toContain('dialog.user.info.launch_invite_tooltip');
+        // canOpenInstanceInGame=false 时第二个按钮是自助邀请
         expect(wrapper.text()).toContain('dialog.user.info.self_invite_tooltip');
     });
 
-    it('launch button opens launch dialog with resolved launchLocation', async () => {
+    it('launch button opens launch dialog with the location prop', async () => {
         const wrapper = mountBar({
-            launchLocation: 'wrld_launch:222',
-            showRefresh: false,
-            showHistory: false,
-            showInstanceInfo: false
+            location: 'wrld_launch:222',
+            onRefresh: null,
+            onHistory: null
         });
         const launchBtn = wrapper.findAll('[data-testid="btn"]')[0];
         expect(launchBtn).toBeTruthy();
@@ -283,16 +282,14 @@ describe('InstanceActionBar.vue', () => {
         mocks.currentUser.id = 'usr_other';
         const wrapper = mountBar({
             onRefresh,
-            onHistory,
-            showLaunch: false,
-            showInvite: false,
-            showInstanceInfo: false
+            onHistory
         });
+        // 新版按钮顺序: launch, invite, refresh, history
         const buttons = wrapper.findAll('[data-testid="btn"]');
-        expect(buttons).toHaveLength(2);
+        expect(buttons).toHaveLength(4);
 
-        await buttons[0].trigger('click');
-        await buttons[1].trigger('click');
+        await buttons[2].trigger('click');
+        await buttons[3].trigger('click');
 
         expect(onRefresh).toHaveBeenCalledTimes(1);
         expect(onHistory).toHaveBeenCalledTimes(1);
@@ -302,9 +299,8 @@ describe('InstanceActionBar.vue', () => {
         mocks.checkCanInviteSelf.mockReturnValue(false);
         mocks.currentUser.id = 'usr_other';
         const wrapper = mountBar({
-            showRefresh: false,
-            showHistory: false,
-            showInstanceInfo: false
+            onRefresh: null,
+            onHistory: null
         });
 
         expect(wrapper.findAll('[data-testid="btn"]')).toHaveLength(0);

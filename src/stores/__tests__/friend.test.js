@@ -21,13 +21,18 @@ vi.mock('../../plugins/i18n', () => ({
     i18n: { global: { t: (key) => key } }
 }));
 
+vi.mock('vue-i18n', () => ({
+    useI18n: () => ({ t: (key) => key })
+}));
+
 vi.mock('../../coordinators/memoCoordinator', () => ({
     getUserMemo: vi.fn()
 }));
 
 vi.mock('../../api', () => ({
     friendRequest: {},
-    userRequest: {}
+    userRequest: {},
+    queryRequest: {}
 }));
 
 vi.mock('../../coordinators/friendSyncCoordinator', () => ({
@@ -56,9 +61,17 @@ vi.mock('../../services/database', () => ({
 
 vi.mock('../../services/config', () => ({
     default: {
-        getInt: vi.fn(),
-        setInt: vi.fn(),
-        getString: vi.fn().mockResolvedValue('[]')
+        getInt: vi.fn((key, defaultValue = null) => Promise.resolve(defaultValue)),
+        setInt: vi.fn((key, value) => Promise.resolve()),
+        getBool: vi.fn((key, defaultValue = null) => Promise.resolve(defaultValue)),
+        setBool: vi.fn(() => Promise.resolve()),
+        getFloat: vi.fn((key, defaultValue = null) => Promise.resolve(defaultValue)),
+        setFloat: vi.fn(() => Promise.resolve()),
+        getString: vi.fn((key, defaultValue = null) => Promise.resolve(defaultValue)),
+        setString: vi.fn(() => Promise.resolve()),
+        setObject: vi.fn(() => Promise.resolve()),
+        getObject: vi.fn((key, defaultValue = null) => Promise.resolve(defaultValue)),
+        remove: vi.fn(() => Promise.resolve())
     }
 }));
 
